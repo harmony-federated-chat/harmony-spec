@@ -788,9 +788,11 @@ If the leased device does not register a group within 30 seconds, the host lease
 
 #### 4.3.5 DM groups
 
-The creating client creates the MLS group, claims key packages for every device of every
-participant (§5.10.1), and adds them all in its first commit together with the Welcome. Devices
-without an available key package join later by external commit (§4.4.5).
+DM groups are created like scope groups (§4.3.4): after `POST /dms` the host sends
+`mls.group_needed` (`kind: "dm"`) to the creating device, which creates and registers the group.
+The host then sends that device a reconcile lease (§4.4.3) that adds every device of every
+participant, so all of them come in with the first commit and its Welcome. Devices without an
+available key package join later by external commit (§4.4.5).
 
 #### 4.3.6 Permission changes and scope rebuilds
 
