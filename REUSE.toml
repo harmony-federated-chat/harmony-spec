@@ -1,0 +1,19 @@
+version = 1
+
+[[annotations]]
+path = [
+    "Cargo.lock",
+    "README.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "docs/**",
+    "web/package.json",
+    "web/package-lock.json",
+    "web/tsconfig.json",
+    "web/.npmrc",
+    "web/.gitignore",
+    "web/static/**",
+]
+SPDX-FileCopyrightText = "2026 Harmony contributors"
+SPDX-License-Identifier = "Apache-2.0 OR MIT"
