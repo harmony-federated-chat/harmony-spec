@@ -7,3 +7,4 @@ web/build/
 web/.svelte-kit/
 .env
 dist/
+.fed/
