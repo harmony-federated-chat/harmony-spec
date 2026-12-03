@@ -631,12 +631,12 @@ Implementation note: Harmony uses `openmls` 0.9 with `openmls_rust_crypto` on al
 
 | Setting | Value |
 |---|---|
-| Handshake messages (proposals, commits) | `PublicMessage`. The host must validate commits (§4.4.4). openmls: outgoing plaintext wire format policy for handshake messages. |
+| Handshake messages (proposals, commits) | `PublicMessage`. The host must validate commits (§4.4.4). openmls: `PURE_PLAINTEXT_WIRE_FORMAT_POLICY` (the policy only governs handshake messages; application messages stay `PrivateMessage`). |
 | Application messages | `PrivateMessage` (RFC 9420 requires this). |
 | Ratchet tree | Included in every GroupInfo and Welcome (`ratchet_tree` extension). openmls: `use_ratchet_tree_extension(true)`. |
 | Past epochs kept for application messages | 3 (`max_past_epochs`). |
 | Sender ratchet | out-of-order tolerance 32, maximum forward distance 1000. |
-| Padding of `PrivateMessage` | to a multiple of 256 bytes. |
+| Padding of `PrivateMessage` | to a multiple of 256 bytes. openmls: `padding_size(256)`. |
 | Required capabilities (group context) | credential type `0xF4A2`, extension type `0xF4A1`. |
 | Proposals allowed in commits | `Add`, `Remove`, `Update` (via path), external `ExternalInit`. `PreSharedKey`, `ReInit`, `GroupContextExtensions` and custom proposals MUST NOT be used in v0.1. |
 
