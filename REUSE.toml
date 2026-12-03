@@ -18,6 +18,7 @@ path = [
     "compose.yaml",
     ".env.example",
     "scripts/**",
+    "crates/harmony-core/tests/fixtures/**",
 ]
 SPDX-FileCopyrightText = "2026 Harmony contributors"
 SPDX-License-Identifier = "Apache-2.0 OR MIT"
