@@ -2157,3 +2157,18 @@ for a role → new scope id → `mls.group_needed` to the admin's device → gro
 `group_id` updated → reconciliation adds role members' devices → new messages use the new group.
 Earlier messages remain encrypted under the old group's keys, which the new members already
 have (they were in the old group) or request.
+
+### 10.1 Decisions (2026-12-03)
+
+The project owner decided the questions above as recommended, with these additions:
+
+- Trust model (Q-none, §4 threat model): no manual device verification. Clients show "new login"
+  notices to the actor's own devices and a "joined" system entry in channels when a member joins.
+- Federation controls: a community has a federation policy (`open`, `blocklist`, or `allowlist` of
+  server domains) that limits which servers' actors may join; a host also has a server-wide
+  allow/blocklist that takes precedence. To be specified in v0.2 of this document together with M5;
+  v0.1 implementations MUST reserve a `federation_policy` field on communities.
+- Invites: accepting a community invite without an account starts account signup on the host
+  (on by default, host setting `allow_invite_signups`).
+- Keeper (Q6), history for offline members (Q7), size cap (Q11), plaintext structure (Q5),
+  mention hints (Q4) and recovery code (Q2): as recommended.
