@@ -8,7 +8,7 @@
 | Name | harmony-chat |
 | Kind | p2 app extension (polyproto-core §13.1) |
 | Namespace | `harmony-chat` (see §1.2) |
-| Version | `v0.1.0` (draft) |
+| Version | `v0.1.0` (draft; §3.3 DM tie-break added 2026-12-04) |
 | Base path | `/.p2/harmony-chat/v0/` |
 | Gateway service channel | `harmony-chat` |
 | Depends on | polyproto-core `1.0.0-beta.16` ([core.md](https://polyproto.org/docs/protocols/core)) |
@@ -565,6 +565,20 @@ To start a DM with `bob@other.example`, Alice's client:
    one exists, it is reused.
 3. Otherwise creates the DM on Alice's provider (§5.6), builds its MLS group with Bob's devices
    (§4.3.5), and posts an inbox item to Bob's provider (§5.13) so Bob's clients learn about it.
+
+Bob's clients read the inbox when they connect and whenever the provider sends `inbox.item`.
+For each item they check the DM on the named host with an FSAT (`GET /dms`), add it to the DM
+list, connect to that host (§3.1) and delete the item.
+
+If Alice and Bob start a DM at the same moment, each creates one on their own host before
+seeing the other's inbox item, and two `dm` channels connect the same pair. The one with the
+smaller channel id (a ULID, so the one created first) is canonical:
+
+- `start_dm` returns the canonical DM, and clients list it.
+- The other is hidden while it has no messages, and stays listed once it has any, so no
+  message is lost from view.
+- New messages go to the canonical DM, and a client never creates a DM when it finds one in
+  step 2.
 
 ### 3.4 What the host stores and sees
 
