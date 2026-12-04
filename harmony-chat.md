@@ -8,7 +8,7 @@
 | Name | harmony-chat |
 | Kind | p2 app extension (polyproto-core §13.1) |
 | Namespace | `harmony-chat` (see §1.2) |
-| Version | `v0.1.0` (draft; §3.3 DM tie-break added 2026-12-04) |
+| Version | `v0.1.0` (draft; §3.3 DM tie-break and §5.2 space folders added 2026-12-04) |
 | Base path | `/.p2/harmony-chat/v0/` |
 | Gateway service channel | `harmony-chat` |
 | Depends on | polyproto-core `1.0.0-beta.16` ([core.md](https://polyproto.org/docs/protocols/core)) |
@@ -1498,10 +1498,22 @@ Error body for every `4xx`/`5xx`:
 | `PUT /me/spaces/{key}` | Own | Space → Space |
 | `DELETE /me/spaces/{key}` | Own | → 204 |
 
-Space: `{ "key": string, "host": string, "kind": "community" | "dm", "id": ULID, "position": number }`.
+Space: `{ "key": string, "host": string, "kind": "community" | "dm" | "folder", "id": ULID, "position": number, "name"?: string, "color"?: string, "folder"?: ULID }`.
 `key` is `<host>/<id>`. Clients add a space when they join or create one and remove it when they
 leave; the list tells new devices which hosts to connect to (§4.5). It is plaintext metadata
 on the provider.
+
+Folders group communities in a client's server list. A folder is a space of kind `folder`
+with `key` `folder/<id>` and an empty `host`. `name` (at most 32 characters) and `color`
+(`#rrggbb`, lower case) are optional and only allowed on folders. A community space names its
+folder in `folder`, the `id` of a folder space of the same actor; the server rejects an unknown
+folder with `VALIDATION_FAILED`. Folders cannot be nested, and `dm` spaces are never in one.
+`position` orders the folders and the communities outside folders among each other, and
+orders the communities inside a folder among themselves. An actor has at most 50 folders
+(`LIMIT_REACHED`, `limit: "folders"`). `PUT` replaces the whole space, so a community put
+without `folder` leaves its folder. Deleting a folder dissolves it: its communities stay in
+the list at the top level. Every change to the list is pushed to the actor's devices as
+`spaces.update` (§6.3.4).
 
 ### 5.3 Communities (host)
 
@@ -1945,6 +1957,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 | `presence.update` | devices that share a focused community or a DM with the actor, and the actor's own devices | Presence |
 | `inbox.item` (provider) | the actor's devices | inbox item (§5.13) |
 | `spaces.update` (provider) | the actor's devices | `{ "items": [Space] }` |
+| `profile.update` (provider) | the actor's devices | Profile (§2.8) |
 | `device.add`, `device.remove` (provider) | the actor's devices | `{ "session_id", "client_hint" }` |
 
 #### 6.3.5 MLS and history
