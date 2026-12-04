@@ -20,6 +20,12 @@ path = [
     "scripts/**",
     "crates/harmony-core/tests/fixtures/**",
     "dist/**",
+    "crates/harmony-desktop/assets/fonts/README.md",
 ]
 SPDX-FileCopyrightText = "2026 Harmony contributors"
 SPDX-License-Identifier = "Apache-2.0 OR MIT"
+
+[[annotations]]
+path = "crates/harmony-desktop/assets/fonts/Twemoji.ttf"
+SPDX-FileCopyrightText = "2020 Twitter, Inc and other contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
