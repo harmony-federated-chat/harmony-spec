@@ -1888,7 +1888,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 
 | `t` | Recipients | `data` |
 |---|---|---|
-| `ready` | the subscribing device | `{ "fid", "session_id", "communities": [ { "community", "channels", "roles", "me": Member } ], "dms": [Channel], "read_states": [ReadState], "groups": [ { "group": Group, "member": bool } ], "presences": [Presence] }`. On a provider additionally `"profile"`, `"spaces"`, `"inbox_count"`. `presences` covers DM participants and, for communities with ≤ 1000 members, all online members. |
+| `ready` | the subscribing device | `{ "fid", "session_id", "communities": [ { "community", "channels", "roles", "me": Member } ], "dms": [Channel], "read_states": [ReadState], "groups": [ { "group": Group, "member": bool } ], "presences": [Presence] }`. On a provider additionally `"profile"`, `"spaces"`, `"inbox_count"`. `presences` covers the caller itself, DM participants and, for communities with ≤ 1000 members, all online members. |
 
 #### 6.3.2 Community structure
 
@@ -1925,7 +1925,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 |---|---|---|
 | `dm.create`, `dm.update` | participants | Channel |
 | `dm.remove` | the removed participant | `{ "id", "reason": "left" \| "removed" }` |
-| `presence.update` | devices that share a focused community or a DM with the actor | Presence |
+| `presence.update` | devices that share a focused community or a DM with the actor, and the actor's own devices | Presence |
 | `inbox.item` (provider) | the actor's devices | inbox item (§5.13) |
 | `spaces.update` (provider) | the actor's devices | `{ "items": [Space] }` |
 | `device.add`, `device.remove` (provider) | the actor's devices | `{ "session_id", "client_hint" }` |
