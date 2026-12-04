@@ -614,18 +614,29 @@ Moving a community to another host is deferred (Q8).
 
 #### 4.2.1 Ciphersuite
 
-All groups MUST use `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519` (`0x0001`). Clients MUST
-reject key packages, welcomes and group infos with any other ciphersuite.
+All groups MUST use `MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519` (`0x004F`), the hybrid
+post-quantum suite of draft-ietf-mls-pq-ciphersuites: HPKE with the ML-KEM-768 + X25519 hybrid
+KEM, AES-128-GCM, SHA-256 and Ed25519 signatures. Clients MUST reject key packages, welcomes and
+group infos with any other ciphersuite, including `0x0001`.
 
-Rationale: it is the RFC 9420 mandatory-to-implement suite, so any MLS implementation
-interoperates with it; openmls supports it with both its RustCrypto provider and libcrux; the
-RustCrypto provider is pure Rust and builds for `wasm32-unknown-unknown` (openmls `js` feature),
-which the web client needs; its Ed25519 signatures match polyproto's required algorithm (core
-§4.2). AES-128-GCM runs in software in WASM, which is acceptable because MLS itself only
+Rationale: an attacker can record MLS handshakes and group state today and decrypt them with a
+quantum computer later (harvest now, decrypt later). The hybrid KEM protects every epoch secret
+even if one of X25519 and ML-KEM-768 is broken. Ed25519 signatures stay because the credential
+chain is polyproto's (core §4.2); see §10.1 for why ML-DSA is deferred. openmls supports the suite
+with its libcrux provider, which builds for `wasm32-unknown-unknown` (openmls `js` feature) as the
+web client needs. AES-128-GCM runs in software in WASM, which is acceptable because MLS itself only
 carries handshake traffic and small key-share messages here; bulk content uses
-XChaCha20-Poly1305 (§4.7). A post-quantum suite is deferred (Q10).
+XChaCha20-Poly1305 (§4.7) with 256-bit keys, which is not weakened by quantum computers beyond
+Grover's square-root speed-up (128-bit effective).
 
-Implementation note: Harmony uses `openmls` 0.9 with `openmls_rust_crypto` on all targets.
+The codepoint is **provisional**: the draft assigns `0x004F` for experimentation and IANA has not
+yet assigned final values. Interoperability with other MLS implementations is not a goal of
+profile v0.1. When the registry assigns values, the codepoint changes in a new profile version
+and groups are recreated (there is no migration; no group of the old suite is deployed).
+
+Implementation note: Harmony uses `openmls` 0.10 with the `openmls_libcrux_crypto` provider on all
+targets. The group extension layout, the exporter and the key schedule are the suite-independent
+ones of RFC 9420.
 
 #### 4.2.2 Group configuration
 
@@ -704,7 +715,7 @@ clients (and is rejected by the host, §4.4.4); a leaf that becomes invalid is r
 
 #### 4.2.5 Key packages
 
-A key package MUST use ciphersuite `0x0001`, the device's current `harmony_idcert` credential,
+A key package MUST use ciphersuite `0x004F` (about 3.5 KB with the credential), the device's current `harmony_idcert` credential,
 capabilities listing credential type `0xF4A2` and extension type `0xF4A1`, and a lifetime of at
 most 30 days and not beyond the expiry of the credential's `cert`.
 
@@ -1345,7 +1356,7 @@ Not protected against:
 
 | Item | Value |
 |---|---|
-| MLS ciphersuite | `0x0001` |
+| MLS ciphersuite | `0x004F` (provisional) |
 | Group context extension | `0xF4A1` `harmony_group` |
 | Credential type | `0xF4A2` `harmony_idcert` |
 | Exporter label | `harmony-chat.v0 history` (context empty, 32 bytes) |
@@ -1928,7 +1939,7 @@ configurable ones marked (c).
 | Unused key packages per device | 100 (provider keeps), refill below 20 |
 | Key package claims | 60 per minute per claiming session, 20 per minute per target actor and claimer |
 | Adds / removes per commit | 50 / 100 |
-| Commit body (commit + GroupInfo + Welcome) | 4 MiB |
+| Commit body (commit + GroupInfo + Welcome) | 16 MiB |
 | History request entries | 1000 per request, 10 requests per minute per device |
 | Keys per `history_share` / `device_sync` message | 1000 |
 | Targeted application messages per sender per epoch | 500 |
@@ -2058,7 +2069,7 @@ community is the creator's home server.
 | Moving communities between hosts | | Q8 |
 | SelfRemove-based leaving | | Q9 |
 | Recovery code wrapper | wrapper kind `recovery` | Q2 |
-| Post-quantum ciphersuite | | Q10 |
+| ML-DSA signatures (post-quantum authentication) | | Q10 |
 | Encrypted channel names and topics | | Q5 |
 | Lazy member lists for large communities | | when communities exceed 1000 members |
 | Re-encrypting inner signatures on migration | | later |
@@ -2116,9 +2127,10 @@ re-encrypted.
 *Recommendation:* not in v0.1; host-driven reconciliation already removes leavers and avoids a
 dependency on a draft extension. Revisit when SelfRemove is an RFC.
 
-**Q10. Post-quantum.** *Recommendation:* stay on `0x0001`; adopt a hybrid ML-KEM ciphersuite
-once one is standardized for MLS and openmls supports it in WASM. The design does not depend on
-the ciphersuite (labels and AEADs are separate).
+**Q10. Post-quantum.** Decided 2026-12-04: the hybrid ML-KEM-768 + X25519 suite
+`0x004F` is mandatory (§4.2.1); its codepoint is provisional until IANA assigns one. *Open:*
+post-quantum signatures (ML-DSA) for MLS leaf signatures and for polyproto ID-Certs, which needs
+a polyproto signature algorithm first; revisit when polyproto core defines one.
 
 **Q11. Large communities.** Membership in one scope group grows with members × devices.
 *Recommendation:* cap at 10 000 members in v0.1 and measure commit, GroupInfo and external join
@@ -2172,5 +2184,11 @@ The project owner decided the questions above as recommended, with these additio
   v0.1 implementations MUST reserve a `federation_policy` field on communities.
 - Invites: accepting a community invite without an account starts account signup on the host
   (on by default, host setting `allow_invite_signups`).
+- Post-quantum (Q10, 2026-12-04): the hybrid ML-KEM suite is mandatory now; ML-DSA signatures are
+  deferred. Harvest-now-decrypt-later threatens confidentiality only: a recorded session cannot be
+  forged retroactively, and signatures only matter at the time they are checked. ID-Certs are
+  Ed25519 as polyproto core requires, and a post-quantum signature algorithm would have to be
+  added there first. Transport TLS prefers X25519MLKEM768 on every native connection; browsers
+  and Caddy negotiate it too.
 - Keeper (Q6), history for offline members (Q7), size cap (Q11), plaintext structure (Q5),
   mention hints (Q4) and recovery code (Q2): as recommended.
