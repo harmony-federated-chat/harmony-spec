@@ -542,6 +542,15 @@ harmony-chat server the creator has an account or FSAT on). Every DM and group D
 provider of the participant who created it. The host stores the community, enforces
 permissions, orders messages, relays MLS handshake messages and serves the gateway events.
 
+Who may create communities on a host is the host's policy, advertised without a token by
+`GET /server` (§5.3) as `community_creation`: `local` (`everyone` or `admins`: the host's own
+actors, `admins` meaning the host's administrators) and `foreign` (`nobody`, `allowlist` or
+`everyone`: actors of other servers), with `foreign_allow` listing the domains `allowlist`
+admits. The default is `local: everyone`, `foreign: nobody`. The same object, plus
+`can_create_community` for the caller, is in the `ready` dispatch under `server` (§6.3.1). A client
+that wants to create a community on a host other than its provider checks the policy first and
+then creates it there with an FSAT (§3.2).
+
 A client keeps one gateway connection to each host it has communities or DMs on, plus one to
 its provider. On its own home server it identifies with its HSAT; elsewhere with an FSAT.
 
@@ -1474,6 +1483,7 @@ Error body for every `4xx`/`5xx`:
 | 400 | `LIMIT_REACHED` | A count limit (§7) would be exceeded. `details.limit` names it. |
 | 401 | `UNAUTHORIZED` | Missing, invalid or wrong-class token. |
 | 403 | `MISSING_PERMISSION` | `details.permission` names the bit. |
+| 403 | `COMMUNITY_CREATION_RESTRICTED` | The host's creation policy (§3.1) does not allow this actor to create communities. |
 | 403 | `BANNED` | Actor is banned from the community. |
 | 403 | `ROLE_HIERARCHY` | Target role or member is not below the caller. |
 | 404 | `NOT_FOUND` | Unknown object, or not visible to the caller. |
@@ -1526,8 +1536,13 @@ the list at the top level. Every change to the list is pushed to the actor's dev
 | `DELETE /communities/{id}` | S, owner | → 204. Deletes everything. |
 | `POST /communities/{id}/owner` | S, owner | `{ "fid": FID }` → Community |
 
-Hosts MAY restrict community creation to local actors (configuration); then foreign actors get
-`MISSING_PERMISSION` with `details.permission = "CREATE_COMMUNITY"`.
+Hosts apply their creation policy (§3.1) here. An actor it does not allow, local or foreign, gets
+`COMMUNITY_CREATION_RESTRICTED`. Foreign actors the policy admits create with an FSAT (§3.2) and
+become the owner.
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `GET /server` | none | → `{ "community_creation": { "local": "everyone" \| "admins", "foreign": "nobody" \| "allowlist" \| "everyone", "foreign_allow": [string] } }` |
 
 ### 5.4 Members and bans (host)
 
@@ -1917,7 +1932,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 
 | `t` | Recipients | `data` |
 |---|---|---|
-| `ready` | the subscribing device | `{ "fid", "session_id", "communities": [ { "community", "channels", "roles", "me": Member } ], "dms": [Channel], "read_states": [ReadState], "groups": [ { "group": Group, "member": bool } ], "presences": [Presence] }`. On a provider additionally `"profile"`, `"spaces"`, `"inbox_count"`. `presences` covers the caller itself, DM participants and, for communities with ≤ 1000 members, all online members. |
+| `ready` | the subscribing device | `{ "fid", "session_id", "communities": [ { "community", "channels", "roles", "me": Member } ], "dms": [Channel], "read_states": [ReadState], "groups": [ { "group": Group, "member": bool } ], "presences": [Presence] }`. `"server"`: `{ "community_creation": {…as §3.1}, "can_create_community": bool }`. On a provider additionally `"profile"`, `"spaces"`, `"inbox_count"`. `presences` covers the caller itself, DM participants and, for communities with ≤ 1000 members, all online members. |
 
 #### 6.3.2 Community structure
 
@@ -2121,7 +2136,8 @@ it may need manual setup by an admin or a user.
 
 ### 9.1 Required
 
-- Communities: create, edit, delete, ownership transfer; default role, category and channel.
+- Communities: create (on the provider or, where its policy allows, on another host), edit, delete,
+  ownership transfer; default role, category and channel; the host's creation policy (§3.1).
 - Channels: `category` and `text`; create, edit, delete, reorder; overwrites with category
   inheritance.
 - Roles and all permission bits 0–16 and 31 with the resolution of §2.5; hierarchy rules.
