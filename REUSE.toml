@@ -20,6 +20,8 @@ path = [
     "scripts/**",
     "crates/harmony-core/tests/fixtures/**",
     "dist/**",
+    "interop/polyproto-rs/Cargo.lock",
+    "interop/polyproto-rs/README.md",
 ]
 SPDX-FileCopyrightText = "2026 Harmony contributors"
 SPDX-License-Identifier = "Apache-2.0 OR MIT"
