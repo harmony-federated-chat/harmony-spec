@@ -391,7 +391,7 @@ envelope; the content is inside `ciphertext`.
   "attachment_ids": [],
   "mention_hints": { "users": ["bob@other.example"], "roles": [], "everyone": false },
   "reaction_tag": null,
-  "signature": "<64 bytes b64u>",
+  "signature": "<4691 bytes b64u, hybrid, §4.2.6>",
   "created_at": 1764720001300
 }
 ```
@@ -621,8 +621,8 @@ group infos with any other ciphersuite, including `0x0001`.
 
 Rationale: an attacker can record MLS handshakes and group state today and decrypt them with a
 quantum computer later (harvest now, decrypt later). The hybrid KEM protects every epoch secret
-even if one of X25519 and ML-KEM-768 is broken. Ed25519 signatures stay because the credential
-chain is polyproto's (core §4.2); see §10.1 for why ML-DSA is deferred. openmls supports the suite
+even if one of X25519 and ML-KEM-768 is broken. The MLS handshake signatures of this suite are
+Ed25519; §4.2.6 says how every identity is nevertheless hybrid. openmls supports the suite
 with its libcrux provider, which builds for `wasm32-unknown-unknown` (openmls `js` feature) as the
 web client needs. AES-128-GCM runs in software in WASM, which is acceptable because MLS itself only
 carries handshake traffic and small key-share messages here; bulk content uses
@@ -679,10 +679,10 @@ variable-length vector (`opaque<V>`, RFC 9420 §2.1.2), as openmls requires for
   "context": "harmony-chat.v0.credential",
   "fid": "alice@example.org",
   "session_id": "a1b2c3",
-  "cert": "<b64u DER of the session's actor ID-Cert>",
+  "cert_serial": "<uint64s serial of the session's actor ID-Cert>",
   "mls_key": "<b64u 32-byte Ed25519 public key, equal to the leaf signature_key>",
   "issued_at": 1764720000000,
-  "signature": "<b64u Ed25519 signature>"
+  "signature": "<b64u hybrid Ed25519 + ML-DSA-87 signature, §4.2.6>"
 }
 ```
 
@@ -691,11 +691,13 @@ without the `signature` field.
 
 A credential is valid if all of the following hold:
 
-1. `cert` is a valid actor ID-Cert (core §4) whose subject FID is `fid` and whose session ID is
-   `session_id`, issued by the home server of `fid`, and the home server's ID-Cert verifies it
-   (core §9.5.1).
+1. `cert_serial` names a valid actor ID-Cert (core §4) of the session, taken from the certificate
+   store (core §9.6), whose subject FID is `fid` and whose session ID is `session_id`, issued by the
+   home server of `fid`, and the home server's ID-Cert verifies it (core §9.5.1). The certificate
+   is not embedded: with the ML-DSA key and signature it is about 8 KB, and every leaf of every
+   group would carry it.
 2. `cert` was valid at `issued_at`, and `issued_at` is not in the future (5 minutes skew).
-3. `signature` verifies with the key in `cert`.
+3. `signature` verifies with the (hybrid) key in the certificate: both parts.
 4. `mls_key` equals the leaf node's `signature_key`.
 5. The session is not revoked (core §9.2; status via core §9.7 and the cache rules of §9.6).
 
@@ -715,7 +717,7 @@ clients (and is rejected by the host, §4.4.4); a leaf that becomes invalid is r
 
 #### 4.2.5 Key packages
 
-A key package MUST use ciphersuite `0x004F` (about 3.5 KB with the credential), the device's current `harmony_idcert` credential,
+A key package MUST use ciphersuite `0x004F` (about 9 KB with the credential), the device's current `harmony_idcert` credential,
 capabilities listing credential type `0xF4A2` and extension type `0xF4A1`, and a lifetime of at
 most 30 days and not beyond the expiry of the credential's `cert`.
 
@@ -724,6 +726,54 @@ when `mls.key_packages_low` arrives or the count falls below 20, up to 100. Each
 uploads exactly one last-resort key package (RFC 9420 `last_resort` extension), which the
 provider hands out when no other is left and does not delete. Devices replace the last-resort
 package at least every 7 days.
+
+#### 4.2.6 Hybrid signatures
+
+Every signature in Harmony is a hybrid of Ed25519 (RFC 8032) and ML-DSA-87 (FIPS 204, security
+level 5, the CNSA 2.0 parameter set): ID-Certs and ID-CSRs, key trial, challenge and gateway
+identify signatures, cache validity information and invalidation notices, outer and inner envelope
+signatures, report evidence and the credential of §4.2.4. A signature is valid only if **both**
+parts verify; a valid Ed25519 part with an invalid or missing ML-DSA part is invalid, and the other
+way round. Rationale: the project owner's decision of 2026-12-04, after the NSA advisory of
+2026-12-02 that current public-key systems, possibly elliptic curves, are weakened. A forger must
+break both algorithms.
+
+- **Keys.** An identity key is an Ed25519 key and an ML-DSA-87 key from independent seeds. Its PKCS #8
+  form has Harmony's algorithm identifier `1.3.6.1.3.999.1` (experimental arc) around both seeds.
+- **Signature bytes.** The 64-byte Ed25519 signature followed by the 4627-byte ML-DSA-87
+  signature, 4691 bytes. Wherever polyproto or this document puts a signature (`signature`,
+  `cacheSignature`, hex or base64), these bytes go there; the first 64 are a plain polyproto
+  Ed25519 signature. ML-DSA signs deterministically with the FIPS 204 context string
+  `harmony-hybrid-sig-v1`, over the same bytes as Ed25519.
+- **Certificates and CSRs** (core §4.2: "MUST use Ed25519 ... MAY use alternative algorithms").
+  The subject key, the signature algorithm and the certificate signature stay Ed25519, so an
+  Ed25519-only polyproto implementation parses and verifies the certificate, ignoring three
+  non-critical extensions of ITU-T X.509 (2019) §9.8 that carry the second half:
+  `subjectAltPublicKeyInfo` (`2.5.29.72`, the ML-DSA-87 public key, 2592 bytes),
+  `altSignatureAlgorithm` (`2.5.29.73`, `id-ml-dsa-87` `2.16.840.1.101.3.4.3.19`) and
+  `altSignatureValue` (`2.5.29.74`). The ML-DSA signature is made over the `TBSCertificate`
+  without the `altSignatureValue` extension; the Ed25519 signature covers the whole
+  `TBSCertificate`, so the ML-DSA signature cannot be removed or swapped. A Harmony peer rejects an
+  ID-Cert or ID-CSR without the three extensions. The CSR does the same with the attribute
+  `extensionRequest`, proving possession of both keys. A composite key and signature
+  (draft-ietf-lamps-pq-composite-sigs) would make Ed25519-only peers reject the certificate, so
+  it was not chosen.
+- **MLS.** The MLS suite `0x004F` fixes Ed25519 signatures for leaf nodes and handshake messages, and
+  openmls has no hybrid signature scheme (only pure ML-DSA suites such as
+  `MLS_256_MLKEM1024_AES256GCM_SHA384_MLDSA87`, which would drop the hybrid KEM and Ed25519). The
+  MLS signature key is therefore bound to the hybrid identity by the credential of §4.2.4, whose
+  signature is hybrid. *Residual risk:* an attacker who can compute Ed25519 private keys from the
+  public keys in leaves could forge MLS handshake messages (commits, updates) in a group the
+  attacker can deliver messages to, for example a malicious host. Application messages are
+  unaffected: envelopes carry hybrid signatures (§4.8). Closing the gap needs an MLS hybrid
+  signature scheme; the credential, the envelope and the identity layer need no change for it.
+- **Sizes.** ML-DSA-87 (public key 2592 bytes, signature 4627) was chosen over ML-DSA-65 (1952,
+  3309): CNSA 2.0 and the level-5 target of the advisory call for 87, and level 65 would save 0.6 KB per
+  key and 1.3 KB per signature, a fifth of the growth, at the cost of a lower security level. An actor ID-Cert grows from 0.8 KB to
+  7.7 KB; a signature on an envelope, key trial or cache validity adds 4.6 KB (6.3 KB as base64,
+  9.4 KB as hex); an envelope carries two (inner and outer). A key package is 9.1 KB; in a group of
+  1000 devices the Welcome and the GroupInfo are 7.8 MB each and a commit adding one device is
+  1.2 MB (limits in §7).
 
 ### 4.3 Groups and scopes
 
@@ -1147,7 +1197,7 @@ Every envelope carries two polyproto signatures by the sending session's identit
 
 #### 4.8.1 Outer signature
 
-`signature` in the envelope is Ed25519 over the JCS of:
+`signature` in the envelope is a hybrid signature (§4.2.6) over the JCS of:
 
 ```json
 {
@@ -1171,7 +1221,7 @@ re-signing on migration possible without decrypting (§8).
 
 #### 4.8.2 Inner signature
 
-The encrypted plaintext is `{ "payload": P, "signature": S }` where `S` is Ed25519 by the same
+The encrypted plaintext is `{ "payload": P, "signature": S }` where `S` is a hybrid signature (§4.2.6) by the same
 identity key over JCS(`P`), and `P` is:
 
 ```json
@@ -1939,7 +1989,7 @@ configurable ones marked (c).
 | Unused key packages per device | 100 (provider keeps), refill below 20 |
 | Key package claims | 60 per minute per claiming session, 20 per minute per target actor and claimer |
 | Adds / removes per commit | 50 / 100 |
-| Commit body (commit + GroupInfo + Welcome) | 16 MiB |
+| Commit body (commit + GroupInfo + Welcome) | 32 MiB |
 | History request entries | 1000 per request, 10 requests per minute per device |
 | Keys per `history_share` / `device_sync` message | 1000 |
 | Targeted application messages per sender per epoch | 500 |
@@ -2069,7 +2119,7 @@ community is the creator's home server.
 | Moving communities between hosts | | Q8 |
 | SelfRemove-based leaving | | Q9 |
 | Recovery code wrapper | wrapper kind `recovery` | Q2 |
-| ML-DSA signatures (post-quantum authentication) | | Q10 |
+| Hybrid signatures in MLS handshake messages (needs an MLS hybrid signature scheme) | | Q10 |
 | Encrypted channel names and topics | | Q5 |
 | Lazy member lists for large communities | | when communities exceed 1000 members |
 | Re-encrypting inner signatures on migration | | later |
@@ -2127,10 +2177,10 @@ re-encrypted.
 *Recommendation:* not in v0.1; host-driven reconciliation already removes leavers and avoids a
 dependency on a draft extension. Revisit when SelfRemove is an RFC.
 
-**Q10. Post-quantum.** Decided 2026-12-04: the hybrid ML-KEM-768 + X25519 suite
-`0x004F` is mandatory (§4.2.1); its codepoint is provisional until IANA assigns one. *Open:*
-post-quantum signatures (ML-DSA) for MLS leaf signatures and for polyproto ID-Certs, which needs
-a polyproto signature algorithm first; revisit when polyproto core defines one.
+**Q10. Post-quantum.** Decided 2026-12-04: the hybrid ML-KEM-768 + X25519 suite `0x004F` is
+mandatory (§4.2.1; its codepoint is provisional until IANA assigns one), and every signature is a
+hybrid Ed25519 + ML-DSA-87 signature (§4.2.6). *Open:* MLS handshake signatures stay plain
+Ed25519 until a hybrid signature scheme exists for MLS (§4.2.6, residual risk).
 
 **Q11. Large communities.** Membership in one scope group grows with members × devices.
 *Recommendation:* cap at 10 000 members in v0.1 and measure commit, GroupInfo and external join
@@ -2184,11 +2234,10 @@ The project owner decided the questions above as recommended, with these additio
   v0.1 implementations MUST reserve a `federation_policy` field on communities.
 - Invites: accepting a community invite without an account starts account signup on the host
   (on by default, host setting `allow_invite_signups`).
-- Post-quantum (Q10, 2026-12-04): the hybrid ML-KEM suite is mandatory now; ML-DSA signatures are
-  deferred. Harvest-now-decrypt-later threatens confidentiality only: a recorded session cannot be
-  forged retroactively, and signatures only matter at the time they are checked. ID-Certs are
-  Ed25519 as polyproto core requires, and a post-quantum signature algorithm would have to be
-  added there first. Transport TLS prefers X25519MLKEM768 on every native connection; browsers
-  and Caddy negotiate it too.
+- Post-quantum (Q10, 2026-12-04): the hybrid ML-KEM suite is mandatory. Later the same day the
+  project owner extended this to signatures, after the NSA's advisory of 2026-12-02 on weakened
+  current systems that may include elliptic curves: Ed25519 alone is no longer treated as safe, so
+  every Harmony signature is Ed25519 + ML-DSA-87, valid only if both verify (§4.2.6). Transport
+  TLS prefers X25519MLKEM768 on every native connection; browsers and Caddy negotiate it too.
 - Keeper (Q6), history for offline members (Q7), size cap (Q11), plaintext structure (Q5),
   mention hints (Q4) and recovery code (Q2): as recommended.
