@@ -391,7 +391,7 @@ envelope; the content is inside `ciphertext`.
   "attachment_ids": [],
   "mention_hints": { "users": ["bob@other.example"], "roles": [], "everyone": false },
   "reaction_tag": null,
-  "signature": "<64 bytes b64u>",
+  "signature": "<4691 bytes b64u, hybrid, §4.2.6>",
   "created_at": 1764720001300
 }
 ```
