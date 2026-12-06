@@ -18,7 +18,7 @@ Part of the [harmony-chat specification](../../harmony-chat.md).
 | `PATCH /communities/{id}/stickers/{sid}` | S, `MANAGE_EXPRESSIONS` | `{ "name"?, "description"? }` → Sticker |
 | `DELETE /communities/{id}/stickers/{sid}` | S, `MANAGE_EXPRESSIONS` | → 204 |
 
-Errors: `VALIDATION` for a bad name, a type that does not match the content (checked by magic
+Errors: `VALIDATION_FAILED` for a bad name, a type that does not match the content (checked by magic
 bytes, as §5.12), an image that does not decode or is too large in pixels, and for a name that is
 in use (`details.field` is `name`); `LIMIT_REACHED` when the community has its maximum of
 emoji (counted by static and animated) or stickers; `PAYLOAD_TOO_LARGE` over the size limit.
