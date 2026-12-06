@@ -644,7 +644,7 @@ in a community.
 - The DM's host (the creator's provider, §3.1) stores one persona certificate per participant.
   `PUT /dms/{cid}/recipients/@me/persona` and `DELETE /dms/{cid}/recipients/@me/persona` set and
   clear it, with the same checks as for communities (§5.4: `fid` is the caller, scope is
-  `dm:<cid>`, `issued_at` within 5 minutes, signature against the named ID-Cert, lifetime). The
+  `dm:<cid>`, `issued_at` and lifetime, signature against the named ID-Cert). The
   caller may be of any server (the call carries its FSAT, §3.2).
 - The Channel object of a DM has `personas`: an object from FID to PersonaCert for the
   participants that present one (empty or absent otherwise). Changes arrive as `dm.update`.
@@ -1824,7 +1824,7 @@ become the owner.
 | `PATCH /communities/{id}/members/{fid}` | S, see notes | `{ "nick"?: string?, "roles"?: ULID[] }` → Member. `nick` needs `CHANGE_NICKNAME` (self) or `MANAGE_NICKNAMES`; `roles` needs `MANAGE_ROLES` and hierarchy. |
 | `DELETE /communities/{id}/members/{fid}` | S, `KICK_MEMBERS` | → 204 (kick) |
 | `DELETE /communities/{id}/members/@me` | S, member (not owner) | → 204 (leave) |
-| `PUT /communities/{id}/members/@me/persona` | S, member | PersonaCert (§2.6) → Member. The host checks `fid` is the caller, `scope` is `chat:<id>`, `issued_at` is within 5 minutes of now, `expires_at` is in the future and at most 30 days after `issued_at` (§2.11.4), and the signature against the certificate named in the statement (like an envelope signature, §4.8.1): `SIGNATURE_INVALID`, `CERT_UNVERIFIABLE`, `VALIDATION_FAILED`. Emits `member.update`. |
+| `PUT /communities/{id}/members/@me/persona` | S, member | PersonaCert (§2.6) → Member. The host checks `fid` is the caller, `scope` is `chat:<id>`, `issued_at` is at most 5 minutes in the future, `expires_at` is in the future and at most 30 days after `issued_at` (§2.11.4), and the signature against the certificate named in the statement (like an envelope signature, §4.8.1): `SIGNATURE_INVALID`, `CERT_UNVERIFIABLE`, `VALIDATION_FAILED`. Emits `member.update`. |
 | `DELETE /communities/{id}/members/@me/persona` | S, member | → Member with `persona: null` |
 | `GET /communities/{id}/bans` | S, `BAN_MEMBERS` | → `{ "items": [Ban], "next" }` |
 | `PUT /communities/{id}/bans/{fid}` | S, `BAN_MEMBERS` | `{ "reason"?: string?, "delete_messages_seconds"?: number }` (0–604800) → Ban |
