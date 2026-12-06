@@ -9,9 +9,10 @@ Part of the [harmony-chat specification](../../harmony-chat.md).
 
 A profile (§2.8) has, besides `display_name`, `avatar` and `bot`:
 
-- `bio`: plain text, 1–256 characters, newlines allowed, other control characters not. Clients
-  show it as plain text, never as Markdown or HTML (so it needs no escaping rules beyond
-  those of any text). An empty string clears it, like `null`.
+- `bio`: text, 1–256 characters, newlines allowed, other control characters not. (v0.2)
+  Clients render it with the message Markdown of §2.9.6, never as HTML; a client without
+  Markdown shows it as plain text. Mentions and custom emoji in a bio show as plain text,
+  since a profile has no community to resolve them in. An empty string clears it, like `null`.
 - `banner`: the ID of a public image of the provider (§5.12), shown as a wide strip above the
   profile. The same rules as `avatar` apply: the server checks that the image exists
   (`VALIDATION_FAILED` otherwise) and re-encodes it (§5.12). Clients crop it to a wide strip.
