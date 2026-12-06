@@ -1,0 +1,14 @@
+<!-- SPDX-FileCopyrightText: 2026 Harmony contributors -->
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+Part of the [harmony-chat specification](../../harmony-chat.md).
+
+### 2.14 Member timeouts (v0.2)
+
+A timeout stops a member from posting for a while without removing them. While a timeout is
+active the host refuses `message`, `edit` and `reaction` envelopes of the member in the
+community's channels with `MEMBER_TIMED_OUT` and `details.until` (§5.1). Reading, leaving and
+every other action stay possible. A timeout lasts at most 28 days, ends by itself, and can be
+cleared early. It needs `KICK_MEMBERS` and the role hierarchy of §2.3 (the owner cannot be timed
+out), and is recorded in the audit log. The host sends `member.timeout` to the community's
+members when one is set or cleared.
