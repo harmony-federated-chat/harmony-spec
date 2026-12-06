@@ -127,6 +127,17 @@ the server's account and is shown as such.
 | `automod.alert` | devices of members with `MODERATE_REPORTS` | `{ "community_id", "channel_id", "fid", "rule", "actions" }`: a host rule matched (§2.15a, v0.2) |
 | `automod.rules_update` | viewers of the channel | `{ "channel_id", "envelope": Envelope? }` the new encrypted content rules (§2.15b, v0.2) |
 
+#### 6.3.7 Emoji, stickers and pins (v0.2)
+
+| `t` | Recipients | `data` |
+|---|---|---|
+| `emoji.create`, `emoji.update` | members | Emoji (§2.16.1) |
+| `emoji.delete` | members | `{ "community_id", "id" }` |
+| `sticker.create`, `sticker.update` | members | Sticker (§2.16.2) |
+| `sticker.delete` | members | `{ "community_id", "id" }` |
+| `pin.add` | viewers | `{ "channel_id", "message_id", "pinned_by", "pinned_at" }` (§2.17) |
+| `pin.remove` | viewers | `{ "channel_id", "message_id", "by" }` |
+
 ### 6.4 Ordering and delivery
 
 - Core guaranteed delivery (core §10.4) applies to every dispatch: events reach the client in
@@ -136,7 +147,7 @@ the server's account and is shown as such.
   epoch `e` to a device before the `mls.commit` (or `mls.welcome`) that brought that device to
   epoch `e`.
 - `mls.*`, `history.*`, `message.*`, `reaction.*`, `community.*`, `channel.*`, `role.*`,
-  `member.*`, `dm.*`, `report.*`, `audit.*` and `automod.*` events MUST NOT be collapsed or dropped in a `Resumed` replay.
+  `member.*`, `dm.*`, `report.*`, `audit.*`, `automod.*`, `emoji.*`, `sticker.*` and `pin.*` events MUST NOT be collapsed or dropped in a `Resumed` replay.
   `typing.start` MAY be dropped and `presence.update`, `read_state.update` and `read.update` MAY be collapsed to
   the latest value per key (core §10.5).
 - When a resume is refused (core close code `4010`), the client reconnects, resubscribes and

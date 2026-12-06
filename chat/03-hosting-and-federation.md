@@ -164,6 +164,7 @@ The host stores ciphertext and metadata only. The host sees:
 | Typing, presence, read state | History keys, MLS epoch secrets, vault contents |
 | MLS group membership (handshake messages are public, §4.2) | |
 | Reported messages, after a member reports them (§4.11) | |
+| Custom emoji and stickers: names, descriptions and the public images (§2.16); pins: channel, message id, who pinned and when (§2.17) | That a message uses an emoji or is a sticker; reactions with custom emoji (all inside the ciphertext) |
 | Moderation actions and their reasons (the audit log, §2.12), slow-mode and timeout state, host auto-moderation rules (§2.15a) | The content rules of §2.15b (encrypted with the channel keys) |
 
 Read positions (§2.10.1, v0.2) are shared with the other people in a conversation unless the actor opted out; the host sees them either way.

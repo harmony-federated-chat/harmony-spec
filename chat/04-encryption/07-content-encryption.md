@@ -54,7 +54,8 @@ tag_key      = HKDF-Expand-SHA256(CK(c, g_t, e_t), "harmony-chat.v0 reaction", 3
 reaction_tag = first 16 bytes of HMAC-SHA256(tag_key, UTF-8 JCS(emoji object))
 ```
 
-where `(g_t, e_t)` are the target message's group and epoch. Every member who can read the
+where `(g_t, e_t)` are the target message's group and epoch. For a custom emoji (§2.16.4) the
+tag is computed over `{"custom":{"id":<id>}}`, without the name. Every member who can read the
 target computes the same tag for the same emoji. The reaction envelope itself is encrypted with
 the current epoch key like any envelope. The host stores one reaction per `(message, tag,
 actor)` and returns counts per tag with one sample envelope (§2.9.1).

@@ -35,7 +35,9 @@ Permissions are a 64-bit bitset, encoded as `uint64s`. Bit `n` has value `2^n`.
 | 21 | `MUTE_MEMBERS` | channel | Reserved for voice. |
 | 22 | `DEAFEN_MEMBERS` | channel | Reserved for voice. |
 | 23 | `MOVE_MEMBERS` | channel | Reserved for voice. |
-| 24–30 | | | Reserved. |
+| 24 | `MANAGE_EXPRESSIONS` | community | (v0.2) Create, rename and delete custom emoji and stickers (§2.16). |
+| 25 | `PIN_MESSAGES` | channel | (v0.2) Pin and unpin messages (§2.17). Members with `MANAGE_MESSAGES` can too. |
+| 26–30 | | | Reserved. |
 | 31 | `ADMINISTRATOR` | community | All permissions in all channels; bypasses overwrites. |
 | 32–63 | | | Reserved. Servers MUST reject bitsets with reserved bits set. |
 
@@ -43,7 +45,7 @@ Default `@everyone` permissions for a new community:
 `VIEW_CHANNEL | SEND_MESSAGES | READ_MESSAGE_HISTORY | ADD_REACTIONS | ATTACH_FILES | EMBED_LINKS | CREATE_INVITE | CHANGE_NICKNAME`
 = `"17471"`.
 
-In DMs and group DMs every participant has bits 0–7 and 10; the `group_dm` owner can also
+In DMs and group DMs every participant has bits 0–7, 10 and 25; the `group_dm` owner can also
 rename it and remove participants. No other permissions apply to DMs.
 
 #### 2.5.2 Base permissions

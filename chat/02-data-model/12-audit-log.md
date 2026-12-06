@@ -29,7 +29,7 @@ other administrators can see who changed what. Members with `VIEW_AUDIT_LOG` (an
 | `id` | ULID | Assigned by the host; ascending in time. |
 | `actor` | FID or `"system"` | Who acted. Members of other servers appear under their own FID (§3.2). `system` means the host acted by itself, for a rule of §2.15. |
 | `action` | string | One of the actions below. Clients MUST show unknown actions generically. |
-| `target_type` | string | `community`, `channel`, `role`, `member`, `invite`, `message`, `report` or `automod`. |
+| `target_type` | string | `community`, `channel`, `role`, `member`, `invite`, `message`, `report`, `automod`, `emoji` or `sticker`. |
 | `target_id` | string? | The id of the object (a FID for members, the invite code for invites), if it has one. |
 | `channel_id` | ULID? | The channel the action concerned, if any. |
 | `changes` | object? | What changed, by action (below). Never contains message content. |
@@ -57,6 +57,11 @@ Actions and their `changes`:
 | `invite.create` | `invite` | `{ "channel_id", "max_uses", "expires_at" }` |
 | `invite.revoke` | `invite` | |
 | `message.delete` | `message` | `{ "author": FID }`; recorded only when a member other than the author deletes it |
+| `emoji.create`, `emoji.delete` | `emoji` | `{ "name" }` (v0.2, §2.16) |
+| `emoji.update` | `emoji` | `{ "name": { "old", "new" } }` |
+| `sticker.create`, `sticker.delete` | `sticker` | `{ "name" }` |
+| `sticker.update` | `sticker` | `{ field: { "old", "new" } }` for `name`, `description` |
+| `message.pin`, `message.unpin` | `message` | `{ "author": FID }`; `channel_id` is set (§2.17) |
 | `report.update` | `report` | `{ "status": "resolved" \| "dismissed" }`; the moderator's note is the `reason` |
 | `automod.update` | `automod` | `{ "host_rules": bool, "client_rules": bool, "rules"? }`: which part changed. A host rule change carries the new rule set as `rules` (it is plaintext metadata); a content rule change (`channel_id` set) carries nothing of the rules, which are encrypted (§2.15b). |
 | `automod.trigger` | `member` | `{ "rule", "actions" }`, with `actor` `system` and `channel_id` set: a host rule matched a message and its `alert` action ran (§2.15a). The target is the sender. |

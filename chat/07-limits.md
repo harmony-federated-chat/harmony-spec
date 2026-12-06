@@ -45,4 +45,7 @@ configurable ones marked (c).
 | Audit log retention | 90 days (c), at least 7 |
 | Content rules per channel | 50 rules, 100 patterns each, 200 characters per pattern |
 | Profile `bio` (v0.2) | 256 characters |
+| Custom emoji (v0.2) | 50 static and 50 animated per community; 256 KiB and 256 px per file |
+| Stickers (v0.2) | 30 per community; 512 KiB and 512 px per file |
+| Pins (v0.2) | 50 per channel |
 | Persona certificate lifetime (v0.2) | 30 days at most (clients use 14) |
