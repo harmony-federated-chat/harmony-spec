@@ -663,6 +663,30 @@ When an actor has personas, a client asks which identity to use before it joins 
 and each persona. The choice can be changed later from the community's menu and the DM's
 menu (`PUT`/`DELETE`). A client does not ask an actor without personas.
 
+The choice is carried **with** the request that creates the membership, so that no other member
+ever sees the actor with the root profile first:
+
+- `POST /invites/{code}/accept` takes an optional `{ "persona": <PersonaCert> }` for scope
+  `chat:<community id>` (the ID is in the invite preview). The host checks it before it changes
+  anything: a bad certificate refuses the join, uses up no invite and adds no member. The
+  member is stored with the persona and the first `member.add` carries it.
+- `POST /dms` takes an optional `id` (a ULID the creator picks) and `persona` for scope
+  `dm:<id>`; the creator's persona is on the DM in its first `dm.create`. If the DM exists
+  already the request returns it unchanged, and the client sets the persona with `PUT`.
+- A community's creator is its only member until somebody is invited, so setting the persona
+  right after `POST /communities` exposes nothing. A participant who is invited into a DM
+  chooses after the DM exists; the DM names the participant by FID anyway.
+
+What the persona hides, and what it cannot hide (core §8.1): other members never see the root
+profile (`display_name`, `bio`, `avatar`, `banner`) or the actor's other personas where a
+persona is presented. They do see the actor's `fid`: it is the key of the member in `Member`
+lists and `member.add`, the author of every message and its signature, the `recipients` of a
+DM, and the `fid` of the MLS credential (§4.2.4) every device of the actor presents in the
+group. Roles, bans, moderation and reports apply to that `fid`, which is why it is shown on the
+profile page next to the persona's name. A persona is a separate name and picture, not
+anonymity. A member's `nick` (when set) takes precedence over the persona's display name in
+that community (§2.6).
+
 ## 3. Hosting and federation
 
 ### 3.1 Hosts
