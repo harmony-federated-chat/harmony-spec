@@ -23,6 +23,8 @@ path = [
     "interop/polyproto-rs/Cargo.lock",
     "interop/polyproto-rs/README.md",
     "crates/harmony-desktop/assets/fonts/README.md",
+    "crates/harmony-desktop/assets/icons/*.rgba",
+    "crates/harmony-desktop/src/tokens_gen.rs",
 ]
 SPDX-FileCopyrightText = "2026 Harmony contributors"
 SPDX-License-Identifier = "Apache-2.0 OR MIT"
