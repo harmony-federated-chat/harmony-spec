@@ -822,6 +822,122 @@ break both algorithms.
   1000 devices the Welcome and the GroupInfo are 7.8 MB each and a commit adding one device is
   1.2 MB (limits in §7).
 
+#### 4.2.7 Device approval
+
+A home server can make a session for one of its users without the user: an administrator's
+login link, a session minted in the database, a compromised identity provider. Its ID-Cert is
+valid, so a certificate alone does not show that the user wants that session to read their
+chats. A device therefore receives no key material (no Welcome, no GroupInfo for an external
+join, no device sync, no vault key, no history share) until it is **approved**: a key the actor
+already trusts has signed an approval statement for the session's identity key.
+
+Approval statement (JSON, signed like every Harmony object, §4.2.6):
+
+```json
+{ "context": "harmony-chat.v0.device-approval", "fid": "alice@example.org",
+  "kind": "device", "session_id": "s7f3a9c1", "subject_key": "<b64u ed25519 || ml-dsa-87>",
+  "signer": "<b64u SHA-256 fingerprint of the signing key>", "via": "prompt",
+  "issued_at": 1764720000000, "signature": "<b64u hybrid signature>" }
+```
+
+- `kind`: `root` (the actor's first device approves itself: `subject_key` is the session's
+  identity key and the statement is signed by that key), `device` (a session's identity key) or
+  `vault` (the vault approver key; `session_id` is `null`).
+- `subject_key`: the 32-byte Ed25519 key followed by the ML-DSA-87 key (§4.2.6), as in the
+  session's ID-Cert. `signer`: the fingerprint (SHA-256 over the same bytes) of the signing key.
+- `via` says how the approval came about, for display only: `first_device`, `migration`,
+  `prompt`, `recovery`, `passkey`, `device_flow`, `new_device_link`, `vault` or `reset`.
+- `signature`: hybrid signature over the JCS of the object without `signature`.
+
+The **vault approver key** is a hybrid key whose seeds are derived from the vault key (§4.9):
+`HKDF-Expand-SHA256(VK, "harmony-chat.v0 approval ed25519", 32)` and
+`HKDF-Expand-SHA256(VK, "harmony-chat.v0 approval ml-dsa", 32)`. Any holder of `VK` (an approved
+device, or a device that opened the vault with the recovery code or a passkey) can sign with it;
+it only counts once an approved device has approved it with a `vault` statement.
+
+**Evaluation.** Given all statements of an actor (at most 500 are evaluated, in the order the
+provider serves them):
+
+1. The **root** is the valid `root` statement with the greatest `issued_at` (ties broken by the
+   larger key fingerprint). No valid root: the actor has no approved devices.
+2. Statements issued before the root are ignored.
+3. The root key is an approver. Repeat until nothing changes: a `device` or `vault` statement
+   whose `signer` is an approver and whose signature verifies by that approver makes its subject
+   approved; an approved `device` key and an approved `vault` key are approvers.
+4. A session is approved if a `device` statement (or the root) names its `session_id` with the
+   identity key the member checks against (below).
+
+**Verification by members.** A member MUST check approval for every leaf that its group gains:
+key packages it adds (reconciliation, §4.4.3), `Add` proposals and the leaf of an external
+commit (§4.4.5) of others. The leaf's credential is validated as in §4.2.4; the identity key is
+the public key of the credential's `cert`; the session must be approved with exactly that key.
+If not, the member skips the device (it adds the rest of the lease) or rejects the commit, and
+treats it like an invalid commit (§4.4.7). Leaves already in a group are not re-checked; a
+Welcome's or GroupInfo's tree is taken as it is (the device that made it checked it).
+
+Members **pin** the root of each actor they have checked (its fingerprint and `issued_at`):
+
+- A root that is *older* than the pinned one is refused: a provider cannot roll an actor back
+  to devices it had reset.
+- A root that is *newer* is accepted as a **reset** and recorded; clients show "alice@… signed
+  out all her devices and started fresh" in the contact's DMs and profile (like a safety number
+  change). The actor's own devices that are no longer approved show the waiting screen.
+
+**Host.** The provider evaluates the statements of its actors and marks devices approved; a
+host asks the provider of a foreign actor (`GET /approvals/{fid}`, §5.10.7) when the device
+appears and again at most every 10 seconds while it is unapproved and active. Only approved
+devices are in `D(g)` (§4.3.3): unapproved devices get no reconcile lease that adds them, no
+GroupInfo, and their key packages are not handed out. This check does not bind keys (a provider
+could make a certificate with another key for an approved session); members do that.
+
+**Getting approved.**
+
+- *First device.* A device of an actor without a root publishes a `root` statement
+  (`via: first_device`).
+- *Another device approves.* An approved device shows "New sign-in on <client_hint> — approve?"
+  for each unapproved session (`device.add`, §6.3.4), with the time and how it signed in. These
+  **labels** (`client_hint`, `sign_in_method`, `approver_session`, `signed_in_at`) come from the
+  provider, which can give a session it made itself the same labels as the user's; they are
+  informational only and MUST NOT approve anything by themselves. An approval is bound to the
+  device the user means by a **comparison code** or a **link proof** (below). On "Approve" the
+  devices compare codes; only when the user confirms that they match does the approving device
+  sign a `device` statement for the key the code was computed over (`via: prompt`, or
+  `device_flow` / `new_device_link` if that is how the session signed in). Publishing it is a
+  sensitive action (core §6.6), except when the provider's own records show that the session
+  signed in by a device flow or new-device link of the caller's session.
+- *Comparison code.* The waiting device picks a random 32-byte nonce `n` and publishes
+  `commitment = SHA-256("harmony-chat.v0 pairing commit" || n)` (`POST /me/approvals/request`,
+  §5.10.7; again after each round). The approving device reads it, resolves the key `K` of the
+  session's newest valid ID-Cert, picks its own nonce `a` and sends it (`POST
+  /me/approvals/verify`, stage `nonce`). The waiting device reveals `n` (stage `reveal`); the
+  approver checks it against the commitment. Both show the code: the first 8 bytes, big-endian,
+  modulo 10^6, as six digits, of `SHA-256("harmony-chat.v0 pairing code" || L(fid) ||
+  L(session_id) || L(K) || L(n) || L(a))`, where `L(x)` is `x` prefixed by its 32-bit
+  big-endian length and `K` is encoded as `subject_key`. Because `n` is committed before `a` is
+  known and `a` is sent before `n` is revealed, nobody in between can choose nonces that make
+  another key show the same code. A waiting device answers at most 3 rounds per run.
+- *Link proof.* A device that makes a new-device link adds a random 32-byte secret `t` to the
+  link's fragment (`#harmony-pair=<b64u t>`); browsers do not send fragments, and servers never
+  store them. The new device is given the link in Harmony (pasted, or opened by the app), opens
+  the link without its fragment, and once signed in publishes `link_proof = HMAC-SHA256(t,
+  "harmony-chat.v0 pairing link" || L(fid) || L(session_id) || L(K))` with its commitment. The
+  device that made the link, within 20 minutes and once, checks the proof against the key `K` of
+  the session's certificate and approves that key without a prompt (`via: new_device_link`). A
+  link opened only in a browser, or a code typed in, carries no secret: the comparison code is
+  used then.
+- *Recovery.* A device with no approved device to ask opens the vault with the recovery code or
+  a passkey (§4.9.2) and approves itself with the vault approver key (`via: recovery` or
+  `passkey`). This requires an earlier `vault` statement.
+- *Starting fresh.* With neither, the user can make the device a new root (`via: reset`,
+  `reset: true`, a sensitive action). The actor's other devices are no longer approved, members
+  record a reset, and history is only what the vault or other members can give.
+
+**Migration.** Devices that existed before approvals are kept in the groups they are in (the
+provider marks them `legacy`) but added to no new group. The first upgraded device of an actor
+without a root publishes a root (`via: migration`) and a `device` statement for every other
+device of the actor in its personal group (§4.3.7), whose keys it validates as for any leaf.
+Legacy devices outside the personal group wait for approval like new ones.
+
 ### 4.3 Groups and scopes
 
 #### 4.3.1 Group kinds
@@ -866,6 +982,8 @@ For each group the host maintains the desired device set `D(g)`:
   scope's channels.
 - `dm`: devices of all participants.
 - `personal`: all devices of the actor.
+
+Only approved devices (§4.2.7) count: an unapproved device is in no `D(g)`.
 
 The host learns an actor's devices from the actor's provider (`GET /mls/devices/{fid}`,
 §5.10.2), refreshed at least every 10 minutes while the actor is a member of something on the
@@ -1042,7 +1160,8 @@ A new device (new session after login) becomes a member everywhere without user 
 
 1. It generates its MLS key, credential and key packages and uploads them to its provider.
 2. Its provider adds it to the actor's device list and emits `device.add` to the actor's other
-   devices; the provider leases an online device in the personal group to add it, or the new
+   devices. It waits for approval (§4.2.7) unless it is the actor's first device. Once
+   approved, the provider leases an online device in the personal group to add it, or the new
    device joins the personal group by external commit.
 3. It reads its space list (`GET /me/spaces`, §5.13), connects to each host, and joins every
    group it is entitled to by external commit (or is added by a reconciling device that saw it
@@ -1054,9 +1173,12 @@ A new device (new session after login) becomes a member everywhere without user 
      and the vault key. Devices MUST do this automatically, without prompting.
    - Otherwise through normal history requests (§4.6.4).
 
-The core `NEW_SESSION` event (core §6.11) is shown on existing devices as a "New login on
-<client_hint>" notice with a "That wasn't me" action, which revokes the session (core §6.4.1)
-and retires it on every host (§5.10.6).
+The core `NEW_SESSION` event (core §6.11) and `device.add` are shown on existing devices as a
+"New sign-in on <client_hint>" notice with the time and how it signed in (browser, another
+device's code, a new-device link, an administrator's login link) and a "This wasn't me" action,
+which revokes the session (core §6.4.1) and retires it on every host (§5.10.6). For an
+unapproved session the notice is the approval prompt (§4.2.7). Providers that send email SHOULD
+also notify the user of every new sign-in by email.
 
 ### 4.6 History keys
 
@@ -1436,9 +1558,27 @@ Not protected against:
   visible in the member list and the "joined" notice, and it receives only history keys that
   online devices share with it. E2EE in communities therefore protects mainly against passive
   hosts and breaches, and against hosts that are unwilling to be caught.
-- **A malicious home server against its own users.** It can issue a session for one of its
-  users, which then receives device sync and all of that user's keys. Core new-session
-  visibility shows a "new login" notice on the user's devices. Key transparency is future work.
+- **A malicious home server against its own users, partly.** It can issue a session for one
+  of its users (forge a session) but not an approval (§4.2.7): the session gets no keys until
+  one of the user's devices approves it, and the user sees the new-sign-in notice on every
+  device (and by email). Remaining trust in the home server and identity provider:
+  - *Reset.* The server's session can make itself a new root (start fresh). Members accept a
+    newer root, so it then gets everything new; the user's devices drop to the waiting screen
+    and contacts see "started fresh". It is detected, not prevented.
+  - *First device and migration.* An actor without a root trusts whichever device publishes
+    one first (trust on first use); while a user's devices predate approvals, the server can
+    get there first.
+  - *Sign-in labels.* How a session signed in (§6.3.4) comes from the server; the labels are
+    informational only. Approvals are bound by the link proof or the comparison code (§4.2.7),
+    which the server cannot forge: a six-digit code holds against one guess in a million per
+    round, and a waiting device answers at most 3 rounds per run.
+  - *The prompt.* A user who approves without comparing the code with the device in their hand
+    (clients show it on both screens) can still approve the wrong device.
+  - *The identity provider and step-up.* The sensitive-action confirmation (core §6.6) is done
+    by the identity provider, which a malicious server runs.
+  - *Hiding devices.* The server can withhold statements or `device.add`; that keeps devices out
+    (denial of service) but cannot add one.
+  - *Metadata.* The server sees the statements: which sessions approved which.
 - **Members.** Any member who can read a channel can copy its content. In public communities,
   anyone who may join can read the history (with `READ_MESSAGE_HISTORY`).
 - **`READ_MESSAGE_HISTORY` between members of one scope.** Enforced by the host's routing, not
@@ -1462,7 +1602,8 @@ Not protected against:
 | HKDF info, identity backup | `harmony-chat.v0 identity backup` |
 | Vault HKDF salt | `harmony-chat.v0 vault` |
 | Vault PRF salt input | `harmony-chat.v0 vault prf` |
-| Signed object contexts | `harmony-chat.v0.envelope`, `.content`, `.credential`, `.group`, `.scope`, `.aad`, `.app`, `.vault-record` |
+| HKDF info, vault approver key | `harmony-chat.v0 approval ed25519`, `harmony-chat.v0 approval ml-dsa` |
+| Signed object contexts | `harmony-chat.v0.envelope`, `.content`, `.credential`, `.group`, `.scope`, `.aad`, `.app`, `.vault-record`, `.device-approval` |
 
 ## 5. HTTP API
 
@@ -1766,15 +1907,15 @@ reported message; up to 5 more are context (§4.11). Report adds `id`, `communit
 Key packages are TLS-serialized `MLSMessage`s of type `key_package`, b64u-encoded. The provider
 MUST validate each uploaded key package (signature, ciphersuite, lifetime, credential per
 §4.2.4 with the credential's session equal to the uploading session) and reject the batch with
-`VALIDATION_FAILED` otherwise. Claim returns one key package per active device of `fid` (or the
-listed ones), deletes non-last-resort packages it returns, and emits `mls.key_packages_low` to
+`VALIDATION_FAILED` otherwise. Claim returns one key package per active approved (§4.2.7) device
+of `fid` (or the listed ones), deletes non-last-resort packages it returns, and emits `mls.key_packages_low` to
 a device whose count drops below 20. Claims are rate-limited per caller (§7).
 
 #### 5.10.2 Device directory (provider)
 
 | Method, path | Auth | Request → Response |
 |---|---|---|
-| `GET /mls/devices/{fid}` | S | → `{ "items": [ { "session_id", "client_hint", "keeper": bool } ] }` active devices of a local actor |
+| `GET /mls/devices/{fid}` | S | → `{ "items": [ { "session_id", "client_hint", "keeper": bool, "approved": bool } ] }` active devices of a local actor; an unapproved one also has `sign_in_method`, `approver_session`, `signed_in_at`, `commitment` and `link_proof` (§4.2.7) |
 | `PATCH /me/devices/{session_id}` | Own | `{ "keeper"?: bool, "client_hint"?: string }` → device |
 
 #### 5.10.3 Groups (host or provider)
@@ -1856,6 +1997,26 @@ host in their space list and on the provider when a session ends (logout, or rev
 another device via "That wasn't me" or the session list). The server removes the device from
 every `D(g)` at once and invalidates its FSAT. Hosts also learn of revocations on their own
 through core §9.7 status checks (§3.2), so a missed retire call only delays removal.
+
+#### 5.10.7 Device approvals (provider)
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `GET /approvals/{fid}` | none | → `{ "items": [ApprovalStatement] }` the statements of a local actor, oldest first; `NOT_FOUND` for other actors |
+| `POST /me/approvals` | Own | `{ "statements": [ApprovalStatement], "reset"?: bool }` → `{ "approved": [session_id], "root": b64u }` |
+| `POST /me/approvals/request` | Own | `{ "commitment": b64u, "link_proof"?: b64u }` → `{}`; stored on the caller's device, emits `device.request` |
+| `POST /me/approvals/verify` | Own | `{ "session_id", "stage": "nonce" \| "reveal", "value": b64u }` → `{}`; emits `device.verify` to the actor's devices |
+
+`GET` needs no authentication: members on any server verify the statements themselves
+(§4.2.7). On `POST` the provider MUST check that every statement is for the caller's actor
+(`VALIDATION_FAILED`) and that, evaluated together with the stored ones, each takes effect
+(`SIGNATURE_INVALID` otherwise). A `root` when the actor has one needs `reset: true`
+(`ALREADY_EXISTS` otherwise). A `device` statement with `via` `prompt`, `device_flow` or
+`new_device_link` is a sensitive action (core §6.6) unless the provider's records show that the
+session signed in that way, let in by the caller's session; any `reset` is one too. The
+provider relays `request` and `verify` values without interpreting them (§4.2.7). The provider then sets the devices' approval, emits
+`device.approved` (and `device.reset` for a new root, §6.3.4), and reconciles the actor's
+groups. At most 50 statements per request; rate-limited per actor (§7).
 
 ### 5.11 Attachments (host)
 
@@ -1993,7 +2154,17 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 | `inbox.item` (provider) | the actor's devices | inbox item (§5.13) |
 | `spaces.update` (provider) | the actor's devices | `{ "items": [Space] }` |
 | `profile.update` (provider) | the actor's devices | Profile (§2.8) |
-| `device.add`, `device.remove` (provider) | the actor's devices | `{ "session_id", "client_hint" }` |
+| `device.add` (provider) | the actor's devices | `{ "session_id", "client_hint", "sign_in_method", "approver_session", "signed_in_at", "approved", "commitment", "link_proof" }` (labels informational, §4.2.7) |
+| `device.remove` (provider) | the actor's devices | `{ "session_id", "client_hint" }` |
+| `device.approved` (provider) | the actor's devices | `{ "session_id" }` (§4.2.7) |
+| `device.request` (provider) | the actor's devices | `{ "session_id", "commitment", "link_proof" }` a waiting device offers itself (§4.2.7) |
+| `device.verify` (provider) | the actor's devices | `{ "from", "session_id", "stage", "value" }` a step of a comparison code; for `session_id` (§4.2.7) |
+| `device.reset` (provider) | the actor's devices | `{ "session_id" }` of the new root (§4.2.7) |
+
+`sign_in_method` is `browser` (at the identity provider), `device_flow` (core §6.10, approved by
+`approver_session`), `new_device_link` (a one-time link `approver_session` made),
+`admin_link` (an administrator's one-time link for the user was outstanding) or `bot`. It is
+the server's account and is shown as such.
 
 #### 6.3.5 MLS and history
 
