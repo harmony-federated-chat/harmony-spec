@@ -207,6 +207,7 @@ Community channels, categories and DMs share one object type.
 | `recipients` | FID[]? | `dm` and `group_dm` only: all participants, including the caller. |
 | `owner` | FID? | `group_dm` only: the participant who can rename it and remove others. |
 | `icon` | ULID? | `group_dm` only. |
+| `slowmode_seconds` | number | (v0.2) Slow mode (§2.12): 0 (off, the default) to 21600. `text` and `announcement` channels only; absent or 0 elsewhere. Hosts that predate v0.2 omit it, and clients read a missing value as 0. |
 | `created_at` | ts | |
 
 Channel types:
@@ -236,17 +237,17 @@ Permissions are a 64-bit bitset, encoded as `uint64s`. Bit `n` has value `2^n`.
 | 4 | `ATTACH_FILES` | channel | Upload attachments. |
 | 5 | `EMBED_LINKS` | channel | Link previews in the member's messages are shown. |
 | 6 | `MENTION_EVERYONE` | channel | `everyone` mentions and mentions of non-mentionable roles notify. |
-| 7 | `MANAGE_MESSAGES` | channel | Delete other members' messages, remove others' reactions. |
+| 7 | `MANAGE_MESSAGES` | channel | Delete other members' messages, remove others' reactions. Also bypasses slow mode (§2.12). |
 | 8 | `MANAGE_CHANNELS` | channel | Create, edit, delete and reorder channels and categories. |
 | 9 | `MANAGE_ROLES` | channel | Manage roles (community) and overwrites (channel). |
 | 10 | `CREATE_INVITE` | channel | Create invites. |
 | 11 | `MANAGE_COMMUNITY` | community | Edit name, description and icon; manage and revoke all invites. |
-| 12 | `KICK_MEMBERS` | community | |
+| 12 | `KICK_MEMBERS` | community | Kick members; (v0.2) time members out (§2.13). |
 | 13 | `BAN_MEMBERS` | community | |
 | 14 | `CHANGE_NICKNAME` | community | Change one's own nickname. |
 | 15 | `MANAGE_NICKNAMES` | community | Change other members' nicknames. |
 | 16 | `MODERATE_REPORTS` | community | Receive and resolve reports (§4.11). |
-| 17 | `VIEW_AUDIT_LOG` | community | Reserved (audit log deferred). |
+| 17 | `VIEW_AUDIT_LOG` | community | (v0.2) Read the audit log (§2.11) and receive `audit.create`. |
 | 18 | `CONNECT` | channel | Reserved for voice. |
 | 19 | `SPEAK` | channel | Reserved for voice. |
 | 20 | `VIDEO` | channel | Reserved for voice (camera and screen share). |
@@ -549,6 +550,172 @@ see as `offline`.
 
 Typing and presence are plaintext metadata, not encrypted.
 
+### 2.11 Audit log (v0.2)
+
+The host records what members with moderation and administration rights do in a community, so
+other administrators can see who changed what. Members with `VIEW_AUDIT_LOG` (and the owner and
+`ADMINISTRATOR`) can read it; nobody else can, and nobody can edit or delete entries.
+
+```json
+{
+  "id": "01JE9A00...",
+  "community_id": "01JE7R2V...",
+  "actor": "alice@example.org",
+  "action": "member.ban",
+  "target_type": "member",
+  "target_id": "bob@other.example",
+  "channel_id": null,
+  "changes": { "delete_messages_seconds": 3600 },
+  "reason": "spam",
+  "created_at": 1764720000000
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | ULID | Assigned by the host; ascending in time. |
+| `actor` | FID or `"system"` | Who acted. Members of other servers appear under their own FID (§3.2). `system` means the host acted by itself, for a rule of §2.14. |
+| `action` | string | One of the actions below. Clients MUST show unknown actions generically. |
+| `target_type` | string | `community`, `channel`, `role`, `member`, `invite`, `message`, `report` or `automod`. |
+| `target_id` | string? | The id of the object (a FID for members, the invite code for invites), if it has one. |
+| `channel_id` | ULID? | The channel the action concerned, if any. |
+| `changes` | object? | What changed, by action (below). Never contains message content. |
+| `reason` | string? | The reason the actor gave, ≤ 512 characters. |
+| `created_at` | ts | Host clock. |
+
+Actions and their `changes`:
+
+| `action` | `target_type` | `changes` |
+|---|---|---|
+| `community.update` | `community` | `{ field: { "old", "new" } }` for `name`, `description`, `icon`, `federation_policy` |
+| `community.transfer` | `community` | `{ "owner": { "old", "new" } }` |
+| `channel.create`, `channel.delete` | `channel` | `{ "type", "name" }` |
+| `channel.update` | `channel` | `{ field: { "old", "new" } }` for `name`, `topic`, `parent_id`, `slowmode_seconds` |
+| `channel.overwrite_update` | `channel` | `{ "overwrites": { "old", "new" }, "inherit_overwrites": { "old", "new" } }` |
+| `role.create`, `role.delete` | `role` | `{ "name" }` |
+| `role.update` | `role` | `{ field: { "old", "new" } }` for `name`, `color`, `permissions`, `hoist`, `mentionable` |
+| `member.role_update` | `member` | `{ "added": ULID[], "removed": ULID[] }` |
+| `member.nick_update` | `member` | `{ "nick": { "old", "new" } }`, when someone else changes it |
+| `member.persona_update` | `member` | `{ "persona": bool }` (the member set or cleared a persona; the persona itself is in the member object) |
+| `member.kick` | `member` | |
+| `member.ban` | `member` | `{ "delete_messages_seconds" }` |
+| `member.unban` | `member` | |
+| `member.timeout` | `member` | `{ "until": ts? }`; `null` or absent clears the timeout (§2.13) |
+| `invite.create` | `invite` | `{ "channel_id", "max_uses", "expires_at" }` |
+| `invite.revoke` | `invite` | |
+| `message.delete` | `message` | `{ "author": FID }`; recorded only when a member other than the author deletes it |
+| `report.update` | `report` | `{ "status": "resolved" \| "dismissed" }`; the moderator's note is the `reason` |
+| `automod.update` | `automod` | `{ "host_rules": bool, "client_rules": bool }`: which part changed. Host rules appear as sent; the client rules are encrypted (§2.14) and never appear. |
+| `automod.trigger` | `member` | `{ "rule", "actions" }`, with `actor` `system` and `channel_id` set: a host rule matched a message and its `alert` action ran (§2.14a). The target is the sender. |
+
+Rules for the log:
+
+- Only what the host already holds in plaintext is recorded. Names, topics, roles, permissions,
+  bans and their reasons are plaintext on the host (§3.4), so their old and new values may
+  appear. If a later version encrypts names and topics (Q5), the `changes` of those fields carry
+  `{ "changed": true }` and no values. Message text, attachment data and reports' evidence never
+  enter the log; a deleted message is identified by its id, channel and author.
+- One request that changes several things records one entry per kind of change (a `PATCH` of
+  a channel that renames it and changes its slow mode is one `channel.update` with two fields;
+  one that also changes overwrites adds a `channel.overwrite_update`).
+- Federation: actions are attributed to the FID of the member who acted, whatever server it is
+  from. A moderator of server B acting in a community hosted on server A is in A's log under
+  their B FID.
+- Actions of members without the right to do them are refused and not recorded.
+- Retention: entries older than the retention limit are deleted. The default is 90 days. A host
+  MAY configure it (the reference server: `HARMONY_CHAT_AUDIT_RETENTION_DAYS`), but MUST NOT
+  go below 7 days. Deleting a community deletes its log.
+- Migration path: a host upgraded to v0.2 starts with an empty log; nothing is reconstructed
+  for earlier actions (the ban list keeps its own `banned_by` and `created_at`). Existing roles
+  do not have bit 17, so at first only the owner and administrators can read the log, until a
+  role is granted it. Hosts of v0.1 do not have the route (`UNSUPPORTED` or `NOT_FOUND`), and
+  clients hide the screen when the capabilities list (core §13.2) lacks it.
+
+### 2.12 Slow mode (v0.2)
+
+A channel's `slowmode_seconds` (§2.4) is the least time between two messages of one member in
+the channel. The host enforces it, because it sees when envelopes arrive (§3.4):
+
+- It applies to `kind: "message"` envelopes only, not to edits and reactions.
+- The host keeps the time of each member's last accepted message per channel. A message
+  arriving earlier than `slowmode_seconds` after it is refused with `SLOWMODE` (§5.1) and
+  `details.retry_after` (whole seconds, rounded up) and a `Retry-After` header. A retry of an
+  accepted envelope (same `client_ref`, §2.9.1) is answered with the stored envelope as usual
+  and does not count.
+- Members whose permissions in the channel include `MANAGE_MESSAGES` or `MANAGE_CHANNELS`
+  (and so the owner and administrators) are not limited. The slow mode of a channel is set with
+  `PATCH /channels/{cid}` by `MANAGE_CHANNELS` and recorded in the audit log.
+- Slow mode is per member, not per device: a second device of the same member shares the timer.
+- Clients show a countdown in the composer from the time of their own last message (or from
+  `retry_after` of a refusal) and do not send before it ends. The host is the authority.
+
+### 2.13 Member timeouts (v0.2)
+
+A timeout stops a member from posting for a while without removing them. While a timeout is
+active the host refuses `message`, `edit` and `reaction` envelopes of the member in the
+community's channels with `MEMBER_TIMED_OUT` and `details.until` (§5.1). Reading, leaving and
+every other action stay possible. A timeout lasts at most 28 days, ends by itself, and can be
+cleared early. It needs `KICK_MEMBERS` and the role hierarchy of §2.3 (the owner cannot be timed
+out), and is recorded in the audit log. The host sends `member.timeout` to the community's
+members when one is set or cleared.
+
+### 2.14 Auto-moderation (v0.2)
+
+Message content is end-to-end encrypted, so the host cannot read text and cannot filter it.
+Auto-moderation therefore has two parts with different guarantees.
+
+**(a) Host rules on metadata.** The host enforces them, so they bind every client. They use
+only what the host already sees (§3.4). A community has at most one rule set:
+
+```json
+{
+  "enabled": true,
+  "mention_limit": { "max": 10 },
+  "rate": { "messages": 5, "seconds": 10 },
+  "attachments": { "max_count": 3, "max_bytes": 5242880 },
+  "new_member": { "seconds": 600, "block_attachments": true, "block_mention_everyone": true },
+  "actions": ["block", "alert", "timeout"],
+  "timeout_seconds": 600,
+  "exempt_roles": [ "01JE7R4B..." ],
+  "exempt_channels": []
+}
+```
+
+| Rule | Meaning |
+|---|---|
+| `mention_limit.max` | Most distinct mentions in one message, counted in `mention_hints`: users, roles, and 1 for `everyone` (§2.9.1). |
+| `rate` | Most `messages` one member may send in the community per `seconds`, across channels. Counted on accepted `message` envelopes. |
+| `attachments` | Most files per message (`attachment_ids`), and the most ciphertext bytes in total (the host sees blob sizes). |
+| `new_member` | For `seconds` after `joined_at` the member may not attach files and/or mention `everyone` (from the hints). The host knows no account age for members of other servers, so only time in this community counts. |
+
+`actions`: `block` refuses the envelope with `AUTOMOD_BLOCKED` (`details.rule` names the rule);
+`alert` records an `automod.trigger` entry (actor `system`) and
+sends `audit.create` to members with `VIEW_AUDIT_LOG` and `automod.alert` to those with
+`MODERATE_REPORTS`; `timeout` times the sender out for `timeout_seconds` (§2.13; recorded as
+`member.timeout` by `system`). If `block` is absent the message is still accepted, so a rule can
+be "alert only". Members with `MANAGE_MESSAGES`, `MANAGE_COMMUNITY`, `ADMINISTRATOR`, the
+owner, and holders of an `exempt_roles` role are not subject to the rules; `exempt_channels`
+exempts those channels. Only `MANAGE_COMMUNITY` can change the rule set (`automod.update` in
+the log). Rules can only act on what is visible: nothing here can look at message text.
+
+**(b) Content rules (keywords and regular expressions).** They are stored in the community
+**encrypted**, so the host cannot read them and learns nothing about the filtered words. They
+are enforced by **clients**:
+
+- The rule set is a JSON document, signed and encrypted like a message body of the channel it
+  applies to (§4.7, §4.8). It is stored once per channel (`PUT /channels/{cid}/automod-rules`),
+  sealed with that channel's current history key, so everyone who can read the channel can read
+  its rules and nobody else can. An editor applying a rule to several channels stores one copy in
+  each. A client that cannot decrypt a copy (a member joined later without
+  `READ_MESSAGE_HISTORY` and has no key for that epoch) does not enforce it: enforcement is a
+  courtesy. Clients with `MANAGE_COMMUNITY` SHOULD store the rules again when the epoch of the
+  channel changes.
+- Document: `{ "version": 1, "rules": [ { "id": ULID, "name": string, "kind": "keyword" | "regex", "patterns": string[], "case_sensitive": bool, "actions": ("block" | "flag" | "timeout")[], "timeout_seconds"?: number, "exempt_roles"?: ULID[] } ] }`. At most 50 rules and 100 patterns per rule, each pattern ≤ 200 characters. `keyword` patterns match whole words, case-insensitively unless `case_sensitive`; a trailing `*` matches a word prefix.
+- Regular expressions use a linear-time engine (no backreferences or look-around, e.g. RE2 syntax or Rust's `regex` crate), and clients MUST bound the compiled size and MUST NOT run an engine that can backtrack exponentially. A pattern that does not compile is reported to the editor and ignored by everyone else.
+- **Senders' clients** check the text before sending. On a match with `block` they refuse to send and show which rule matched. This is a courtesy: a modified client can skip it, and the host cannot tell.
+- **Moderators' clients** (members with `MODERATE_REPORTS`) check each message they receive and decrypt, and each message of a channel they open. On a match: `flag` marks the message for moderators (and hides its content behind a warning) and files a report with the message as evidence (§4.11, `automod_rule` set in the request, §5.9.7); `timeout` additionally times the author out (needs `KICK_MEMBERS`; best effort); `block` hides the message for that moderator and flags it. Several moderators' clients may file the same report: the host keeps one open automod report per message.
+- What clients cannot do: stop a client that does not run the check, and filter attachments' contents or names (the host and other clients cannot see them either).
+
 ## 3. Hosting and federation
 
 ### 3.1 Hosts
@@ -625,6 +792,7 @@ The host stores ciphertext and metadata only. The host sees:
 | Typing, presence, read state | History keys, MLS epoch secrets, vault contents |
 | MLS group membership (handshake messages are public, §4.2) | |
 | Reported messages, after a member reports them (§4.11) | |
+| Moderation actions and their reasons (the audit log, §2.11), slow-mode and timeout state, host auto-moderation rules (§2.14a) | The content rules of §2.14b (encrypted with the channel keys) |
 
 History rule (host-enforced): a member without `READ_MESSAGE_HISTORY` in a channel MUST NOT be
 served messages, edits, reactions or attachments of that channel created before the member's
@@ -1654,6 +1822,9 @@ Error body for every `4xx`/`5xx`:
 | 503 | `CONTINUITY_RESTRICTED` | The session is in continuity mode (core §11): its actor's home server cannot be reached, and its profile does not allow this request (see §9.3). |
 | 422 | `CERT_UNVERIFIABLE` | Author's ID-Cert or its status cannot be established now (not `currentVerified`). Clients retry with backoff. |
 | 429 | `RATE_LIMITED` | |
+| 429 | `SLOWMODE` | (v0.2) The channel's slow mode (§2.12). `details.retry_after`: seconds to wait. Has `Retry-After`. |
+| 403 | `MEMBER_TIMED_OUT` | (v0.2) The member is timed out (§2.13). `details.until`: end of the timeout. |
+| 403 | `AUTOMOD_BLOCKED` | (v0.2) A host auto-moderation rule refused the message (§2.14a). `details.rule`. |
 | 501 | `UNSUPPORTED` | Feature reserved or deferred (e.g. voice channels). |
 
 ### 5.2 Space list and profile (provider)
@@ -1709,20 +1880,23 @@ become the owner.
 | `GET /communities/{id}/members` | S, member | `?after=<FID>&limit` → `{ "items": [Member], "next" }`, sorted by FID |
 | `GET /communities/{id}/members/{fid}` | S, member | → Member |
 | `PATCH /communities/{id}/members/{fid}` | S, see notes | `{ "nick"?: string?, "roles"?: ULID[] }` → Member. `nick` needs `CHANGE_NICKNAME` (self) or `MANAGE_NICKNAMES`; `roles` needs `MANAGE_ROLES` and hierarchy. |
-| `DELETE /communities/{id}/members/{fid}` | S, `KICK_MEMBERS` | → 204 (kick) |
+| `DELETE /communities/{id}/members/{fid}` | S, `KICK_MEMBERS` | `?reason=` (v0.2, for the audit log) → 204 (kick) |
 | `DELETE /communities/{id}/members/@me` | S, member (not owner) | → 204 (leave) |
 | `PUT /communities/{id}/members/@me/persona` | S, member | PersonaCert (§2.6) → Member. The host checks `fid` is the caller, `scope` is `chat:<id>`, `issued_at` is within 5 minutes of now, and the signature against the certificate named in the statement (like an envelope signature, §4.8.1): `SIGNATURE_INVALID`, `CERT_UNVERIFIABLE`, `VALIDATION_FAILED`. Emits `member.update`. |
 | `DELETE /communities/{id}/members/@me/persona` | S, member | → Member with `persona: null` |
+| `PUT /communities/{id}/members/{fid}/timeout` | S, `KICK_MEMBERS` + hierarchy | (v0.2) `{ "until": ts, "reason"?: string }` (at most 28 days from now) → `{ "community_id", "fid", "until" }`. Emits `member.timeout`. |
+| `DELETE /communities/{id}/members/{fid}/timeout` | S, `KICK_MEMBERS` + hierarchy | (v0.2) → 204. |
+| `GET /communities/{id}/timeouts` | S, `KICK_MEMBERS` | (v0.2) → `{ "items": [ { "fid", "until", "set_by", "reason" } ] }` the active timeouts. |
 | `GET /communities/{id}/bans` | S, `BAN_MEMBERS` | → `{ "items": [Ban], "next" }` |
 | `PUT /communities/{id}/bans/{fid}` | S, `BAN_MEMBERS` | `{ "reason"?: string?, "delete_messages_seconds"?: number }` (0–604800) → Ban |
-| `DELETE /communities/{id}/bans/{fid}` | S, `BAN_MEMBERS` | → 204 |
+| `DELETE /communities/{id}/bans/{fid}` | S, `BAN_MEMBERS` | `?reason=` (v0.2) → 204 |
 
 ### 5.5 Channels and roles (host)
 
 | Method, path | Auth | Request → Response |
 |---|---|---|
-| `POST /communities/{id}/channels` | S, `MANAGE_CHANNELS` | `{ "type", "name", "topic"?, "parent_id"?, "overwrites"?, "inherit_overwrites"? }` → Channel |
-| `PATCH /channels/{cid}` | S, `MANAGE_CHANNELS` (overwrites also `MANAGE_ROLES`) | any of `name`, `topic`, `parent_id`, `overwrites`, `inherit_overwrites` → Channel |
+| `POST /communities/{id}/channels` | S, `MANAGE_CHANNELS` | `{ "type", "name", "topic"?, "parent_id"?, "overwrites"?, "inherit_overwrites"?, "slowmode_seconds"? }` → Channel |
+| `PATCH /channels/{cid}` | S, `MANAGE_CHANNELS` (overwrites also `MANAGE_ROLES`) | any of `name`, `topic`, `parent_id`, `overwrites`, `inherit_overwrites`, (v0.2) `slowmode_seconds` (0–21600, §2.12) → Channel |
 | `DELETE /channels/{cid}` | S, `MANAGE_CHANNELS` | → 204. Deleting a category moves its children to `parent_id: null`. |
 | `PUT /communities/{id}/channels/positions` | S, `MANAGE_CHANNELS` | `[ { "id", "position", "parent_id"? } ]` → `{ "items": [Channel] }` |
 | `GET /communities/{id}/roles` | S, member | → `{ "items": [Role] }` |
@@ -1827,6 +2001,10 @@ Request: the envelope without `id`, `created_at` (§2.9.1), with `kind: "message
 3. Verifies the outer signature (§4.8.1).
 4. Checks every `attachment_ids` entry is an upload by the same actor for this channel, not yet
    attached.
+4a. (v0.2) For `kind: "message"` in a community channel, and only for a new envelope (not a
+   retry): refuses a timed-out member (`MEMBER_TIMED_OUT`, §2.13; also for edits and
+   reactions), applies the channel's slow mode (`SLOWMODE`, §2.12) and the host auto-moderation
+   rules (`AUTOMOD_BLOCKED`, §2.14a), in that order.
 5. Stores `mention_hints` unchanged (they are signed), but ignores `everyone` and
    non-mentionable roles in them when counting mentions (§2.10) if the author lacks
    `MENTION_EVERYONE`.
@@ -1850,7 +2028,7 @@ A repeated `client_ref` returns `200` with the stored envelope.
 
 #### 5.9.5 Deleting
 
-`DELETE /channels/{cid}/messages/{mid}` (S, author or `MANAGE_MESSAGES`) → 204. Removes the
+`DELETE /channels/{cid}/messages/{mid}` (S, author or `MANAGE_MESSAGES`; `?reason=` (v0.2) for the audit log) → 204. Removes the
 message, its edits, reactions and attachments (§2.9.3). Emits `message.delete`.
 
 #### 5.9.6 Key epochs
@@ -1874,7 +2052,7 @@ restricted by the history rule (§3.4).
 |---|---|---|
 | `POST /reports` | S, `VIEW_CHANNEL` on the channel | ReportRequest → Report |
 | `GET /communities/{id}/reports` | S, `MODERATE_REPORTS` | `?status=open` → `{ "items": [Report], "next" }` |
-| `PATCH /reports/{rid}` | S, `MODERATE_REPORTS` | `{ "status": "resolved" \| "dismissed", "note"?: string }` → Report |
+| `PATCH /reports/{rid}` | S, `MODERATE_REPORTS` | `{ "status": "resolved" \| "dismissed", "note"?: string }` → Report. (v0.2) Recorded in the audit log (`report.update`). |
 
 ReportRequest:
 
@@ -1890,9 +2068,25 @@ ReportRequest:
 }
 ```
 
-`reason` is one of `spam`, `harassment`, `illegal`, `self_harm`, `other`. `evidence[0]` is the
+`reason` is one of `spam`, `harassment`, `illegal`, `self_harm`, `other`. (v0.2) A request may
+carry `"automod_rule": string?`, the name of the content rule (§2.14b) whose match the client
+reports; the host keeps one open report per reported message with `automod_rule` set and answers
+a further one with `200` and the existing report. `evidence[0]` is the
 reported message; up to 5 more are context (§4.11). Report adds `id`, `community_id` (or
 `null`), `channel_id`, `reporter`, `status`, `created_at`. Validation per §4.11.
+
+### 5.15 Audit log and auto-moderation (host, v0.2)
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `GET /communities/{id}/audit-log` | S, `VIEW_AUDIT_LOG` | `?before=<id>&limit&actor=<FID>&action=<name>&target_id=<id>` → `{ "items": [AuditEntry], "next": string? }` newest first; `before` is the cursor (the `next` of the previous page), `limit` 1–100 (default 50). `action` is an exact name, or a prefix ending in `.` such as `member.`. |
+| `GET /communities/{id}/automod` | S, `MANAGE_COMMUNITY` or `MODERATE_REPORTS` | → `{ "host_rules": HostRules }` (§2.14a); the default is `{ "enabled": false }` |
+| `PUT /communities/{id}/automod` | S, `MANAGE_COMMUNITY` | `{ "host_rules": HostRules, "reason"?: string }` → same. Validation: `mention_limit.max` 1–1000; `rate.messages` 1–100 and `rate.seconds` 1–3600; `attachments.max_count` 0–10; `new_member.seconds` 1–2592000; `timeout_seconds` 60–2419200; `actions` from `block`, `alert`, `timeout`. The change is recorded as `automod.update`. |
+| `GET /channels/{cid}/automod-rules` | S, `VIEW_CHANNEL` | → `{ "envelope": Envelope? , "updated_at": ts? }` the stored encrypted content rules (§2.14b) of the channel, or `{ "envelope": null }` |
+| `PUT /channels/{cid}/automod-rules` | S, `MANAGE_COMMUNITY` | an envelope (§2.9.1, `kind: "message"`, no `id` or `created_at`) whose encrypted body is `{ "automod_rules": <document> }` → `{ "envelope", "updated_at" }`. The host checks it like a message (§5.9.2 steps 1–3) but stores it in place of the previous one and keeps it out of the message list. Emits `automod.rules_update`. Counts as `automod.update` (`client_rules`) in the audit log. `DELETE /channels/{cid}/automod-rules` (same permission) removes it. |
+
+An entry of the log is the object of §2.11. The log endpoint never returns more than the
+retention limit (§2.11).
 
 ### 5.10 MLS delivery service
 
@@ -2129,6 +2323,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 | `member.add` | members | Member |
 | `member.update` | members | Member |
 | `member.remove` | members | `{ "community_id", "fid" }` |
+| `member.timeout` | members | `{ "community_id", "fid", "until": ts? }` (v0.2, §2.13); `until` absent: cleared |
 
 #### 6.3.3 Messages
 
@@ -2186,6 +2381,9 @@ the server's account and is shown as such.
 |---|---|---|
 | `report.create` | devices of members with `MODERATE_REPORTS` | Report |
 | `report.update` | same | Report |
+| `audit.create` | devices of members with `VIEW_AUDIT_LOG` | AuditEntry (§2.11, v0.2) |
+| `automod.alert` | devices of members with `MODERATE_REPORTS` | `{ "community_id", "channel_id", "fid", "rule", "actions" }`: a host rule matched (§2.14a, v0.2) |
+| `automod.rules_update` | viewers of the channel | `{ "channel_id", "envelope": Envelope? }` the new encrypted content rules (§2.14b, v0.2) |
 
 ### 6.4 Ordering and delivery
 
@@ -2196,7 +2394,7 @@ the server's account and is shown as such.
   epoch `e` to a device before the `mls.commit` (or `mls.welcome`) that brought that device to
   epoch `e`.
 - `mls.*`, `history.*`, `message.*`, `reaction.*`, `community.*`, `channel.*`, `role.*`,
-  `member.*`, `dm.*` and `report.*` events MUST NOT be collapsed or dropped in a `Resumed` replay.
+  `member.*`, `dm.*`, `report.*`, `audit.*` and `automod.*` events MUST NOT be collapsed or dropped in a `Resumed` replay.
   `typing.start` MAY be dropped and `presence.update` and `read_state.update` MAY be collapsed to
   the latest value per key (core §10.5).
 - When a resume is refused (core close code `4010`), the client reconnects, resubscribes and
@@ -2250,6 +2448,10 @@ configurable ones marked (c).
 | Inbox items | 20 per hour per sender per recipient |
 | Upload slot validity | 1 hour; unattached uploads deleted after 24 hours |
 | Public images | 2 MiB |
+| Slow mode | 0–21600 seconds |
+| Member timeout | at most 28 days |
+| Audit log retention | 90 days (c), at least 7 |
+| Content rules per channel | 50 rules, 100 patterns each, 200 characters per pattern |
 
 ## 8. Migration (core §12)
 
@@ -2360,6 +2562,7 @@ it may need manual setup by an admin or a user.
 - Vault with PRF wrappers where the platform supports PRF; device sync otherwise.
 - Verification states and the pending states of §4.10.
 - Reports with verifiable evidence; moderator list and resolve.
+- (v0.2) Audit log (§2.11), slow mode (§2.12), member timeouts (§2.13) and auto-moderation (§2.14): host rules and encrypted content rules, with the clients' enforcement.
 - Gateway per §6, including resume behaviour.
 - Limits of §7, enforced by the server.
 - Federation: members, DMs and invites across servers with FSATs (requires milestone M5; before
@@ -2376,10 +2579,10 @@ community is the creator's home server.
 | Announcement channels and following | channel type `announcement` | later |
 | Threads, forums | | later |
 | Pins, custom emoji, stickers | custom emoji body shape | later |
-| Audit log | bit 17 | later |
+| Audit log | bit 17 | specified in v0.2 (§2.11) |
 | Rich embeds beyond link previews; recipient-side previews | | not planned (privacy) |
 | Message search | | client-side over decrypted local store; no server search |
-| Slow mode, auto-moderation | | later |
+| Slow mode, auto-moderation | | specified in v0.2 (§2.12, §2.14) |
 | Webhooks, bot slash commands | | later |
 | Push notifications (Web Push, mobile) | | later; payloads carry no content, only "something new on host X" |
 | Moving communities between hosts | | Q8 |
