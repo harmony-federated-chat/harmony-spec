@@ -746,6 +746,65 @@ see as `offline`.
 
 Typing and presence are plaintext metadata, not encrypted.
 
+#### 2.10.1 Read receipts (v0.2)
+
+A member's read position is stored by the host (above) and, until v0.2, only the member's own devices saw it. Read receipts make it
+visible to the other people in the conversation:
+
+- In a DM or group DM, to the other participants.
+- In a community channel, to the members who can view that channel.
+
+**Position.** `{ "fid": FID, "last_read_id": ULID, "read_at": ts }`: the last message the actor
+marked read, and the time the position last moved forward. A position never moves backwards
+(`PUT /channels/{cid}/read` already keeps the greater id). `read_at` is host time in
+milliseconds.
+
+**Opt-out (one-way).** Every actor has a setting `send_read_receipts` (default `true`) and, for
+each DM, an optional override (`true`, `false` or none; none means "use the setting"). A
+community channel uses the setting only. Opting out only stops the actor's own position being
+shared. The host still stores it, for the actor's own devices (`GET /me/read-states`,
+`read_state.update`), and the actor still receives everyone else's positions. There is no
+reciprocity rule. The host enforces the setting, because the host publishes the positions: it
+MUST NOT include a position of an actor whose effective setting is `false` in any route answer or
+event. Effective setting for a DM: the override if there is one, otherwise the setting; for a
+community channel: the setting.
+
+**Per host.** Each host stores and enforces the settings of the actors on it. A client sends a
+change of the setting to every host it uses (`PUT /me/read-receipts`, §5.8), and again to a host
+it connects to later when the setting is off; the default (no row) is on.
+
+**Message requests.** A DM that is still a message request (DM message requests, v0.2) shares no positions in either
+direction: the host neither publishes nor returns them until the request is accepted. (Hosts
+decide this in one place, `receipts_allowed(dm)`.)
+
+**What others learn.** The host already knows the position (§3.4), so nothing new reaches the
+host. The other members now learn when you last read a channel (`read_at`) and up to which
+message. They learn nothing about which messages you opened between positions, and nothing about
+channels you did not mark read. Members who turned receipts off are invisible in these lists, which
+is also visible to a member as an absence (a client cannot tell "off" from "has not read").
+
+**Events.** `read.update` (§6.3.3), `{ "channel_id", "fid", "last_read_id": ULID?, "read_at": ts? }`.
+`last_read_id: null` retracts the actor's position (the actor opted out, or the DM stopped
+sharing); clients remove it. In DMs the host sends it right away to the devices of every other
+participant. In community channels the host sends it only to devices that focus the community (§6.5),
+never to the actor's own device (those get `read_state.update`), and coalesces per channel and
+actor: at most one `read.update` per channel and actor per 2 seconds, always carrying the latest
+position (the first one goes out at once, later ones within the window are merged and sent when the
+window ends). Clients always load positions on open, so a missed `read.update` only delays an avatar.
+
+**State on open.** `GET /channels/{cid}/read-positions` (§5.8) returns the positions of the
+channel, newest `read_at` first, at most 100 per page (default 50); clients page when the
+conversation is small (DMs: one page) and take the first page for big channels. A client that
+opens a channel loads the page and then applies `read.update` events.
+
+**Display (client guidance).** A client shows a reader's avatar under the message at their
+position, or if that message is gone or not loaded, under the latest loaded message not newer than
+it; the avatar moves down as `read.update` arrives. The viewer's own position is never shown, and
+a reader whose position is their own message is not shown (a message does not need a "seen by"
+marker for its author; the marker appears under the other participants' messages). Avatars under
+one message stack. In community channels a client shows at most 5 and then "+N", with the full list
+(names and read times, from the positions it has) on click. Clients without avatars use initials.
+
 ## 3. Hosting and federation
 
 ### 3.1 Hosts
@@ -822,6 +881,8 @@ The host stores ciphertext and metadata only. The host sees:
 | Typing, presence, read state | History keys, MLS epoch secrets, vault contents |
 | MLS group membership (handshake messages are public, §4.2) | |
 | Reported messages, after a member reports them (§4.11) | |
+
+Read positions (§2.10.1, v0.2) are shared with the other people in a conversation unless the actor opted out; the host sees them either way.
 
 History rule (host-enforced): a member without `READ_MESSAGE_HISTORY` in a channel MUST NOT be
 served messages, edits, reactions or attachments of that channel created before the member's
@@ -1988,6 +2049,10 @@ to (§4.4.5) and requests history keys (§4.6.4).
 | `GET /me/read-states` | S | → `{ "items": [ReadState] }` for all channels the caller can view on this host |
 | `PUT /channels/{cid}/read` | S, `VIEW_CHANNEL` | `{ "message_id": ULID }` → ReadState |
 | `POST /channels/{cid}/typing` | S, `SEND_MESSAGES` | → 204 |
+| `GET /channels/{cid}/read-positions?limit=&after=` (v0.2) | S, `VIEW_CHANNEL` | → `{ "items": [ { "fid", "last_read_id", "read_at" } ], "next": string? }`, newest `read_at` first, `limit` ≤ 100 (default 50), `next` is an opaque cursor for `after`. Omits actors whose effective setting is off (§2.10.1), and the DM's positions entirely while it is a message request. |
+| `GET /me/read-receipts` (v0.2) | S | → `{ "send": bool, "overrides": { "<dm id>": bool } }` |
+| `PUT /me/read-receipts` (v0.2) | S | `{ "send": bool }` → same as `GET`. The host sends the actor's DM and focused-community peers a retraction (`read.update` with `last_read_id: null`) when it turns off, and the current positions when it turns on. |
+| `PUT /dms/{cid}/read-receipts` (v0.2) | S, DM participant | `{ "send": bool? }` (`null` removes the override) → same as `GET /me/read-receipts` |
 
 ### 5.9 Messages (host)
 
@@ -2339,6 +2404,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 | `reaction.remove` | viewers | `{ "channel_id", "message_id", "tag", "fid", "count" }` |
 | `typing.start` | viewers (focused communities and DMs only, §6.5) | `{ "channel_id", "fid", "until": ts }` |
 | `read_state.update` | the actor's other devices | ReadState |
+| `read.update` (v0.2) | DM: devices of the other participants. Community channel: devices of other viewers that focus the community (§6.5), at most one per channel and actor per 2 s. Never while receipts are off (§2.10.1). | `{ "channel_id", "fid", "last_read_id": ULID?, "read_at": ts? }`; `null` retracts |
 | `mention` | the mentioned actor's devices (also for channels in non-focused communities) | `{ "channel_id", "community_id", "message_id" }` |
 
 #### 6.3.4 DMs, presence, inbox
@@ -2394,7 +2460,7 @@ the server's account and is shown as such.
   epoch `e`.
 - `mls.*`, `history.*`, `message.*`, `reaction.*`, `community.*`, `channel.*`, `role.*`,
   `member.*`, `dm.*` and `report.*` events MUST NOT be collapsed or dropped in a `Resumed` replay.
-  `typing.start` MAY be dropped and `presence.update` and `read_state.update` MAY be collapsed to
+  `typing.start` MAY be dropped and `presence.update`, `read_state.update` and `read.update` MAY be collapsed to
   the latest value per key (core §10.5).
 - When a resume is refused (core close code `4010`), the client reconnects, resubscribes and
   rebuilds state: the new `ready`, then for each group `GET /mls/groups/{gid}/commits` from its
@@ -2443,6 +2509,7 @@ configurable ones marked (c).
 | Vault records | 50 per request, 100 000 total per actor |
 | Message sends | 5 per 5 seconds per actor per channel; 50 per 10 seconds per actor per host |
 | Typing | 1 per 5 seconds per actor per channel |
+| Read receipts (v0.2) | `read.update` 1 per 2 seconds per actor per community channel; `read-positions` pages of 100 |
 | Reactions | 10 per 5 seconds per actor |
 | Inbox items | 20 per hour per sender per recipient |
 | Upload slot validity | 1 hour; unattached uploads deleted after 24 hours |
@@ -2550,6 +2617,7 @@ it may need manual setup by an admin or a user.
 - Messages: send, edit, delete, reply, reactions (Unicode emoji), attachments with thumbnails,
   mentions (users, roles, everyone) with mention counts.
 - Typing, presence (with `focus`), read state.
+- Visible read receipts with the one-way opt-out (v0.2, §2.10.1).
 - Profiles (display name, avatar).
 - E2EE per §4 in full: credentials, key packages with last resort, scope groups, DM groups,
   personal group, leases and reconciliation, external joins and resync, periodic update,
