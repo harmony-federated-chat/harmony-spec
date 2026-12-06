@@ -1,0 +1,170 @@
+<!-- SPDX-FileCopyrightText: 2026 Harmony contributors -->
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+Part of the [harmony-chat specification](../../harmony-chat.md).
+
+### 4.3 Groups and scopes
+
+#### 4.3.1 Group kinds
+
+| Kind | Members (devices) | Host |
+|---|---|---|
+| `scope` | Every device of every community member who has `VIEW_CHANNEL` in the scope's channels | Community host |
+| `dm` | Every device of every participant | DM host |
+| `personal` | Every device of one actor | The actor's provider |
+
+A device is a session that has a credential (has published at least one key package or joined
+a group). Its entitlement ends when the session is revoked or retired (§5.10.6).
+
+#### 4.3.2 Scope identifier
+
+Every `text` and `announcement` channel belongs to one scope. Two channels with the same scope
+id always have the same members. The host computes:
+
+```
+scope_id = SHA-256( JCS( {
+  "context": "harmony-chat.v0.scope",
+  "community_id": <community id>,
+  "view": [ { "type": <"role"|"member">, "id": <id>, "effect": <"allow"|"deny"> }, ... ]
+} ) )
+```
+
+`view` lists, for each overwrite in the channel's effective overwrite list (§2.5.3) whose
+`allow` or `deny` contains `VIEW_CHANNEL`, one entry with the corresponding effect, sorted by
+`type` then `id` (byte order). Overwrites that do not touch `VIEW_CHANNEL` are omitted. Base
+permissions are the same for every channel of the community, so they do not enter the hash.
+The scope id is encoded as `b64u` in JSON.
+
+All public channels of a community (no `VIEW_CHANNEL` overwrites) thus share one scope and one
+MLS group. Channels with identical visibility rules share a group even when they are in
+different categories.
+
+#### 4.3.3 Desired membership
+
+For each group the host maintains the desired device set `D(g)`:
+
+- `scope`: devices of members whose resolved permissions (§2.5.4) include `VIEW_CHANNEL` for the
+  scope's channels.
+- `dm`: devices of all participants.
+- `personal`: all devices of the actor.
+
+Only approved devices (§4.2.7) count: an unapproved device is in no `D(g)`.
+
+The host learns an actor's devices from the actor's provider (`GET /mls/devices/{fid}`,
+§5.10.2), refreshed at least every 10 minutes while the actor is a member of something on the
+host, and immediately on `POST /me/devices/{session_id}/retire` or a gateway identify from a new
+session of that actor. For actors on the host itself, the host is the provider and knows its
+devices directly.
+
+The host also tracks the actual roster `R(g)` by processing every accepted commit with an MLS
+public-group view (openmls `PublicGroup`). The difference drives reconciliation (§4.4.3).
+
+#### 4.3.4 Creating a scope group
+
+When a channel is created or its effective overwrites change, the host computes its scope id.
+If no active group has that scope id, the host sets the channel's `group_id` to `null` and
+sends `mls.group_needed` to one online device in the new `D(g)`, preferring the device of the
+actor who made the change. That device:
+
+1. Creates an MLS group (random 16-byte group id) with itself as the only member and the
+   `harmony_group` extension.
+2. Registers it with `POST /mls/groups` (§5.10.3), sending the epoch-0 GroupInfo.
+
+The host then sets `group_id` on every channel with that scope id, emits `channel.update`,
+and reconciles to add the other devices. Sending to a channel whose `group_id` is `null` fails
+with `GROUP_PENDING`; clients wait for `channel.update` and resend automatically, showing the
+message as "sending".
+
+If the leased device does not register a group within 30 seconds, the host leases another.
+
+#### 4.3.5 DM groups
+
+DM groups are created like scope groups (§4.3.4): after `POST /dms` the host sends
+`mls.group_needed` (`kind: "dm"`) to the creating device, which creates and registers the group.
+The host then sends that device a reconcile lease (§4.4.3) that adds every device of every
+participant, so all of them come in with the first commit and its Welcome. Devices without an
+available key package join later by external commit (§4.4.5).
+
+(v0.2) Only **accepted** participants are in `D(g)`: a participant of a DM joins the group when
+they accept the request (§3.3.1), not before.
+
+#### 4.3.6 Permission changes and scope rebuilds
+
+- Role assignment, role permission changes, joins, kicks, bans and leaves change `D(g)` for
+  existing groups. The host reconciles (§4.4.3). Scope ids do not change.
+- Changing a channel's effective overwrites (or a category's, for inheriting channels), or a
+  channel's `inherit_overwrites` or `parent_id`, can change the channel's scope id. The channel
+  then moves to the group of its new scope (created per §4.3.4 if needed). Earlier messages stay
+  encrypted under the old group's history keys; members of the new group who lack them request
+  them (§4.6.4).
+- A group whose scope no longer has any channel is archived: the host accepts no more commits or
+  content for it, but keeps its commits so late devices can still process them.
+
+#### 4.3.7 Personal group
+
+Every actor has one personal group on its provider, holding all its devices. It carries:
+
+- the vault key to new devices (§4.9),
+- device sync: a device's history keys copied to the actor's new devices (§4.5).
+
+Its first device creates it on first login, like §4.3.4 (the provider sends `mls.group_needed`
+with kind `personal`).
+
+#### 4.3.8 DM request key (v0.2)
+
+A message request (§3.3.1) is delivered before the recipient's devices are in any group. Its
+first message is therefore sealed with HPKE (RFC 9180) to a key the recipient published for that
+purpose, the **DM request key**, which nobody but the recipient's approved devices can open.
+
+- **Algorithm.** HPKE base mode, KEM `MLKEM768-X25519` (X-Wing, the same hybrid KEM as the MLS
+  ciphersuite of §4.2.1), KDF HKDF-SHA256, AEAD AES-128-GCM. The key is a post-quantum hybrid, so
+  a recorded request cannot be opened later. `info` is `"harmony-chat.v0 dm-request" 0x00 <to>`
+  with `<to>` the recipient's FID; `aad` is `<from> 0x00 <channel_id>`.
+- **Statement.** The public key is published in a statement signed (hybrid signature, §4.2.6)
+  by the identity key of an **approved device** of the actor (§4.2.7):
+
+```json
+{ "context": "harmony-chat.v0.dm-request-key", "fid": "bob@example.org",
+  "key_id": "01JE...", "kem": "mlkem768-x25519", "public": "<b64u>",
+  "session_id": "s7f3a9c1", "serial": "1764720000", "issued_at": 1764720000000,
+  "signature": "<b64u hybrid signature>" }
+```
+
+  `key_id` is a ULID. `serial` is the serial of the signer's ID-Cert (as `uint64s`, §1.4).
+  `signature` covers the JCS of the object without it.
+- **Publishing.** `PUT /me/request-key` (§5.2). The provider checks that the statement is for
+  the caller's actor, that `session_id` is the caller's own approved session, and the signature
+  against the certificate `serial` (`SIGNATURE_INVALID`, `NOT_ENTITLED`). A newer `issued_at`
+  replaces the older statement; `GET /actors/{fid}/request-key` serves the current one without
+  authentication, like device approvals (§5.10.7).
+- **Checking.** A sender MUST verify the statement before sealing: the certificate's chain to the
+  actor's home server (core §9.5), the signature, and that `session_id` is approved with that
+  certificate's key in the actor's approval statements (§4.2.7). It also pins nothing: a request
+  key is checked every time.
+- **Sharing.** The private key is shared by the actor's own devices, never with the provider. A
+  device that has none and cannot find a published statement signed by itself or by a device
+  that shares it generates one and publishes it. It goes to the actor's other devices in the
+  personal group (§4.3.7) in `device_sync` part 0 (`request_key`: `{ "key_id", "public": b64u, "private": b64u }`,
+  §4.6.5) and in a `request_key` application message to the personal group whenever it changes.
+  A receiver MUST check that the sender is a device of its own actor.
+- **Rotation.** Whenever a device of the actor is retired (§5.10.6) or approvals are reset
+  (§4.2.7), an approved device that remains generates a new key, publishes it and sends it to the
+  remaining devices. Devices keep the private halves of the last 4 keys so that items already
+  in the inbox can be opened; items sealed to a key the device no longer has show without
+  preview.
+- **Payload.** The plaintext (JCS) is a signed object of the sender's device:
+
+```json
+{ "context": "harmony-chat.v0.dm-request", "from": "alice@a.example",
+  "to": "bob@b.example", "host": "a.example", "channel_id": "01JE...",
+  "channel_type": "dm", "display_name": "Alice", "text": "hi Bob",
+  "session_id": "s1", "serial": "1764720000", "sent_at": 1764720000000,
+  "signature": "<b64u hybrid signature by the session's identity key>" }
+```
+
+  `text` is at most 2000 characters, plain (no formatting, no attachments). The recipient checks
+  `to`, `from`, `host` and `channel_id` against the item and the signature against the ID-Cert,
+  and shows the message as *unverified* until it has accepted and the message arrives in the
+  group through the checks of §4.8.
+- **Fallback.** If the recipient has published no request key (an older client), the request
+  carries no preview: the recipient sees the sender and "wants to message you".

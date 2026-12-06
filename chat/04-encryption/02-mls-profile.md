@@ -1,0 +1,285 @@
+<!-- SPDX-FileCopyrightText: 2026 Harmony contributors -->
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+Part of the [harmony-chat specification](../../harmony-chat.md).
+
+### 4.2 MLS profile
+
+#### 4.2.1 Ciphersuite
+
+All groups MUST use `MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519` (`0x004F`), the hybrid
+post-quantum suite of draft-ietf-mls-pq-ciphersuites: HPKE with the ML-KEM-768 + X25519 hybrid
+KEM, AES-128-GCM, SHA-256 and Ed25519 signatures. Clients MUST reject key packages, welcomes and
+group infos with any other ciphersuite, including `0x0001`.
+
+Rationale: an attacker can record MLS handshakes and group state today and decrypt them with a
+quantum computer later (harvest now, decrypt later). The hybrid KEM protects every epoch secret
+even if one of X25519 and ML-KEM-768 is broken. The MLS handshake signatures of this suite are
+Ed25519; §4.2.6 says how every identity is nevertheless hybrid. openmls supports the suite
+with its libcrux provider, which builds for `wasm32-unknown-unknown` (openmls `js` feature) as the
+web client needs. AES-128-GCM runs in software in WASM, which is acceptable because MLS itself only
+carries handshake traffic and small key-share messages here; bulk content uses
+XChaCha20-Poly1305 (§4.7) with 256-bit keys, which is not weakened by quantum computers beyond
+Grover's square-root speed-up (128-bit effective).
+
+The codepoint is **provisional**: the draft assigns `0x004F` for experimentation and IANA has not
+yet assigned final values. Interoperability with other MLS implementations is not a goal of
+profile v0.1. When the registry assigns values, the codepoint changes in a new profile version
+and groups are recreated (there is no migration; no group of the old suite is deployed).
+
+Implementation note: Harmony uses `openmls` 0.10 with the `openmls_libcrux_crypto` provider on all
+targets. The group extension layout, the exporter and the key schedule are the suite-independent
+ones of RFC 9420.
+
+#### 4.2.2 Group configuration
+
+| Setting | Value |
+|---|---|
+| Handshake messages (proposals, commits) | `PublicMessage`. The host must validate commits (§4.4.4). openmls: `PURE_PLAINTEXT_WIRE_FORMAT_POLICY` (the policy only governs handshake messages; application messages stay `PrivateMessage`). |
+| Application messages | `PrivateMessage` (RFC 9420 requires this). |
+| Ratchet tree | Included in every GroupInfo and Welcome (`ratchet_tree` extension). openmls: `use_ratchet_tree_extension(true)`. |
+| Past epochs kept for application messages | 3 (`max_past_epochs`). |
+| Sender ratchet | out-of-order tolerance 32, maximum forward distance 1000. |
+| Padding of `PrivateMessage` | to a multiple of 256 bytes. openmls: `padding_size(256)`. |
+| Required capabilities (group context) | credential type `0xF4A2`, extension type `0xF4A1`. |
+| Proposals allowed in commits | `Add`, `Remove`, `Update` (via path), external `ExternalInit`. `PreSharedKey`, `ReInit`, `GroupContextExtensions` and custom proposals MUST NOT be used in v0.1. |
+
+#### 4.2.3 Group context extension `harmony_group` (`0xF4A1`)
+
+Extension type `0xF4A1` (private-use range) holds the UTF-8 JCS bytes of:
+
+```json
+{ "context": "harmony-chat.v0.group", "host": "chat.example.org",
+  "kind": "scope", "community_id": "01JE7R2V...", "scope_id": "<b64u>", "channel_id": null }
+```
+
+`kind` is `scope` (community channels), `dm` (with `channel_id` set, `community_id` and
+`scope_id` `null`) or `personal` (all `null`, plus `"fid": FID` naming the owner). Clients MUST
+check, on creating, joining or receiving a Welcome, that this extension matches the host's group
+record (§5.10) and the host they talk to. A mismatch is a security error: the client leaves the
+group and does not use it.
+
+#### 4.2.4 Credential `harmony_idcert` (`0xF4A2`)
+
+Each device generates a dedicated Ed25519 MLS signature key pair, separate from its polyproto
+identity key, and binds it to its session with a credential of type `0xF4A2` (private-use
+range). The credential's content is the UTF-8 JCS bytes of the object below, encoded as an MLS
+variable-length vector (`opaque<V>`, RFC 9420 §2.1.2), as openmls requires for
+`Credential::new(CredentialType::Other(0xF4A2), bytes)`:
+
+```json
+{
+  "context": "harmony-chat.v0.credential",
+  "fid": "alice@example.org",
+  "session_id": "a1b2c3",
+  "cert_serial": "<uint64s serial of the session's actor ID-Cert>",
+  "mls_key": "<b64u 32-byte Ed25519 public key, equal to the leaf signature_key>",
+  "issued_at": 1764720000000,
+  "signature": "<b64u hybrid Ed25519 + ML-DSA-87 signature, §4.2.6>"
+}
+```
+
+`signature` is made with the session's polyproto identity key over the JCS of the same object
+without the `signature` field.
+
+A credential is valid if all of the following hold:
+
+1. `cert_serial` names a valid actor ID-Cert (core §4) of the session, taken from the certificate
+   store (core §9.6), whose subject FID is `fid` and whose session ID is `session_id`, issued by the
+   home server of `fid`, and the home server's ID-Cert verifies it (core §9.5.1). The certificate
+   is not embedded: with the ML-DSA key and signature it is about 8 KB, and every leaf of every
+   group would carry it.
+2. `cert` was valid at `issued_at`, and `issued_at` is not in the future (5 minutes skew).
+3. `signature` verifies with the (hybrid) key in the certificate: both parts.
+4. `mls_key` equals the leaf node's `signature_key`.
+5. The session is not revoked (core §9.2; status via core §9.7 and the cache rules of §9.6).
+
+The ID-Cert may later expire or be renewed or rotated (core §9.1) without invalidating the
+credential, as long as the session stays active. Revocation of the session invalidates it.
+
+Why a separate MLS key: MLS requires unique `signature_key`s within a group, and an openmls
+external commit can only carry SelfRemove proposals, which a device that lost its state cannot
+produce for its old leaf. With a separate key, a device that
+lost its MLS state rejoins with a fresh key (§4.4.7). It also decouples identity key rotation
+from MLS.
+
+Clients MUST validate credentials for every leaf in a Welcome or external-join tree, for every
+added or updated leaf in a commit, and again for all leaves when the client's certificate
+cache marks a session as revoked. A commit that adds an invalid credential MUST be rejected by
+clients (and is rejected by the host, §4.4.4); a leaf that becomes invalid is removed (§4.4.6).
+
+#### 4.2.5 Key packages
+
+A key package MUST use ciphersuite `0x004F` (about 9 KB with the credential), the device's current `harmony_idcert` credential,
+capabilities listing credential type `0xF4A2` and extension type `0xF4A1`, and a lifetime of at
+most 30 days and not beyond the expiry of the credential's `cert`.
+
+Each device keeps at least 20 unused key packages on its provider (§5.10.1) and replenishes
+when `mls.key_packages_low` arrives or the count falls below 20, up to 100. Each device also
+uploads exactly one last-resort key package (RFC 9420 `last_resort` extension), which the
+provider hands out when no other is left and does not delete. Devices replace the last-resort
+package at least every 7 days.
+
+#### 4.2.6 Hybrid signatures
+
+Every signature in Harmony is a hybrid of Ed25519 (RFC 8032) and ML-DSA-87 (FIPS 204, security
+level 5, the CNSA 2.0 parameter set): ID-Certs and ID-CSRs, key trial, challenge and gateway
+identify signatures, cache validity information and invalidation notices, outer and inner envelope
+signatures, report evidence and the credential of §4.2.4. A signature is valid only if **both**
+parts verify; a valid Ed25519 part with an invalid or missing ML-DSA part is invalid, and the other
+way round. Rationale: the project owner's decision of 2026-12-04, after the NSA advisory of
+2026-12-02 that current public-key systems, possibly elliptic curves, are weakened. A forger must
+break both algorithms.
+
+- **Keys.** An identity key is an Ed25519 key and an ML-DSA-87 key from independent seeds. Its PKCS #8
+  form has Harmony's algorithm identifier `1.3.6.1.3.999.1` (experimental arc) around both seeds.
+- **Signature bytes.** The 64-byte Ed25519 signature followed by the 4627-byte ML-DSA-87
+  signature, 4691 bytes. Wherever polyproto or this document puts a signature (`signature`,
+  `cacheSignature`, hex or base64), these bytes go there; the first 64 are a plain polyproto
+  Ed25519 signature. ML-DSA signs deterministically with the FIPS 204 context string
+  `harmony-hybrid-sig-v1`, over the same bytes as Ed25519.
+- **Certificates and CSRs** (core §4.2: "MUST use Ed25519 ... MAY use alternative algorithms").
+  The subject key, the signature algorithm and the certificate signature stay Ed25519, so an
+  Ed25519-only polyproto implementation parses and verifies the certificate, ignoring three
+  non-critical extensions of ITU-T X.509 (2019) §9.8 that carry the second half:
+  `subjectAltPublicKeyInfo` (`2.5.29.72`, the ML-DSA-87 public key, 2592 bytes),
+  `altSignatureAlgorithm` (`2.5.29.73`, `id-ml-dsa-87` `2.16.840.1.101.3.4.3.19`) and
+  `altSignatureValue` (`2.5.29.74`). The ML-DSA signature is made over the `TBSCertificate`
+  without the `altSignatureValue` extension; the Ed25519 signature covers the whole
+  `TBSCertificate`, so the ML-DSA signature cannot be removed or swapped. A Harmony peer rejects an
+  ID-Cert or ID-CSR without the three extensions. The CSR does the same with the attribute
+  `extensionRequest`, proving possession of both keys. A composite key and signature
+  (draft-ietf-lamps-pq-composite-sigs) would make Ed25519-only peers reject the certificate, so
+  it was not chosen.
+- **MLS.** The MLS suite `0x004F` fixes Ed25519 signatures for leaf nodes and handshake messages, and
+  openmls has no hybrid signature scheme (only pure ML-DSA suites such as
+  `MLS_256_MLKEM1024_AES256GCM_SHA384_MLDSA87`, which would drop the hybrid KEM and Ed25519). The
+  MLS signature key is therefore bound to the hybrid identity by the credential of §4.2.4, whose
+  signature is hybrid. *Residual risk:* an attacker who can compute Ed25519 private keys from the
+  public keys in leaves could forge MLS handshake messages (commits, updates) in a group the
+  attacker can deliver messages to, for example a malicious host. Application messages are
+  unaffected: envelopes carry hybrid signatures (§4.8). Closing the gap needs an MLS hybrid
+  signature scheme; the credential, the envelope and the identity layer need no change for it.
+- **Sizes.** ML-DSA-87 (public key 2592 bytes, signature 4627) was chosen over ML-DSA-65 (1952,
+  3309): CNSA 2.0 and the level-5 target of the advisory call for 87, and level 65 would save 0.6 KB per
+  key and 1.3 KB per signature, a fifth of the growth, at the cost of a lower security level. An actor ID-Cert grows from 0.8 KB to
+  7.7 KB; a signature on an envelope, key trial or cache validity adds 4.6 KB (6.3 KB as base64,
+  9.4 KB as hex); an envelope carries two (inner and outer). A key package is 9.1 KB; in a group of
+  1000 devices the Welcome and the GroupInfo are 7.8 MB each and a commit adding one device is
+  1.2 MB (limits in §7).
+
+#### 4.2.7 Device approval
+
+A home server can make a session for one of its users without the user: an administrator's
+login link, a session minted in the database, a compromised identity provider. Its ID-Cert is
+valid, so a certificate alone does not show that the user wants that session to read their
+chats. A device therefore receives no key material (no Welcome, no GroupInfo for an external
+join, no device sync, no vault key, no history share) until it is **approved**: a key the actor
+already trusts has signed an approval statement for the session's identity key.
+
+Approval statement (JSON, signed like every Harmony object, §4.2.6):
+
+```json
+{ "context": "harmony-chat.v0.device-approval", "fid": "alice@example.org",
+  "kind": "device", "session_id": "s7f3a9c1", "subject_key": "<b64u ed25519 || ml-dsa-87>",
+  "signer": "<b64u SHA-256 fingerprint of the signing key>", "via": "prompt",
+  "issued_at": 1764720000000, "signature": "<b64u hybrid signature>" }
+```
+
+- `kind`: `root` (the actor's first device approves itself: `subject_key` is the session's
+  identity key and the statement is signed by that key), `device` (a session's identity key) or
+  `vault` (the vault approver key; `session_id` is `null`).
+- `subject_key`: the 32-byte Ed25519 key followed by the ML-DSA-87 key (§4.2.6), as in the
+  session's ID-Cert. `signer`: the fingerprint (SHA-256 over the same bytes) of the signing key.
+- `via` says how the approval came about, for display only: `first_device`, `migration`,
+  `prompt`, `recovery`, `passkey`, `device_flow`, `new_device_link`, `vault` or `reset`.
+- `signature`: hybrid signature over the JCS of the object without `signature`.
+
+The **vault approver key** is a hybrid key whose seeds are derived from the vault key (§4.9):
+`HKDF-Expand-SHA256(VK, "harmony-chat.v0 approval ed25519", 32)` and
+`HKDF-Expand-SHA256(VK, "harmony-chat.v0 approval ml-dsa", 32)`. Any holder of `VK` (an approved
+device, or a device that opened the vault with the recovery code or a passkey) can sign with it;
+it only counts once an approved device has approved it with a `vault` statement.
+
+**Evaluation.** Given all statements of an actor (at most 500 are evaluated, in the order the
+provider serves them):
+
+1. The **root** is the valid `root` statement with the greatest `issued_at` (ties broken by the
+   larger key fingerprint). No valid root: the actor has no approved devices.
+2. Statements issued before the root are ignored.
+3. The root key is an approver. Repeat until nothing changes: a `device` or `vault` statement
+   whose `signer` is an approver and whose signature verifies by that approver makes its subject
+   approved; an approved `device` key and an approved `vault` key are approvers.
+4. A session is approved if a `device` statement (or the root) names its `session_id` with the
+   identity key the member checks against (below).
+
+**Verification by members.** A member MUST check approval for every leaf that its group gains:
+key packages it adds (reconciliation, §4.4.3), `Add` proposals and the leaf of an external
+commit (§4.4.5) of others. The leaf's credential is validated as in §4.2.4; the identity key is
+the public key of the credential's `cert`; the session must be approved with exactly that key.
+If not, the member skips the device (it adds the rest of the lease) or rejects the commit, and
+treats it like an invalid commit (§4.4.7). Leaves already in a group are not re-checked; a
+Welcome's or GroupInfo's tree is taken as it is (the device that made it checked it).
+
+Members **pin** the root of each actor they have checked (its fingerprint and `issued_at`):
+
+- A root that is *older* than the pinned one is refused: a provider cannot roll an actor back
+  to devices it had reset.
+- A root that is *newer* is accepted as a **reset** and recorded; clients show "alice@… signed
+  out all her devices and started fresh" in the contact's DMs and profile (like a safety number
+  change). The actor's own devices that are no longer approved show the waiting screen.
+
+**Host.** The provider evaluates the statements of its actors and marks devices approved; a
+host asks the provider of a foreign actor (`GET /approvals/{fid}`, §5.10.7) when the device
+appears and again at most every 10 seconds while it is unapproved and active. Only approved
+devices are in `D(g)` (§4.3.3): unapproved devices get no reconcile lease that adds them, no
+GroupInfo, and their key packages are not handed out. This check does not bind keys (a provider
+could make a certificate with another key for an approved session); members do that.
+
+**Getting approved.**
+
+- *First device.* A device of an actor without a root publishes a `root` statement
+  (`via: first_device`).
+- *Another device approves.* An approved device shows "New sign-in on <client_hint> — approve?"
+  for each unapproved session (`device.add`, §6.3.4), with the time and how it signed in. These
+  **labels** (`client_hint`, `sign_in_method`, `approver_session`, `signed_in_at`) come from the
+  provider, which can give a session it made itself the same labels as the user's; they are
+  informational only and MUST NOT approve anything by themselves. An approval is bound to the
+  device the user means by a **comparison code** or a **link proof** (below). On "Approve" the
+  devices compare codes; only when the user confirms that they match does the approving device
+  sign a `device` statement for the key the code was computed over (`via: prompt`, or
+  `device_flow` / `new_device_link` if that is how the session signed in). Publishing it is a
+  sensitive action (core §6.6), except when the provider's own records show that the session
+  signed in by a device flow or new-device link of the caller's session.
+- *Comparison code.* The waiting device picks a random 32-byte nonce `n` and publishes
+  `commitment = SHA-256("harmony-chat.v0 pairing commit" || n)` (`POST /me/approvals/request`,
+  §5.10.7; again after each round). The approving device reads it, resolves the key `K` of the
+  session's newest valid ID-Cert, picks its own nonce `a` and sends it (`POST
+  /me/approvals/verify`, stage `nonce`). The waiting device reveals `n` (stage `reveal`); the
+  approver checks it against the commitment. Both show the code: the first 8 bytes, big-endian,
+  modulo 10^6, as six digits, of `SHA-256("harmony-chat.v0 pairing code" || L(fid) ||
+  L(session_id) || L(K) || L(n) || L(a))`, where `L(x)` is `x` prefixed by its 32-bit
+  big-endian length and `K` is encoded as `subject_key`. Because `n` is committed before `a` is
+  known and `a` is sent before `n` is revealed, nobody in between can choose nonces that make
+  another key show the same code. A waiting device answers at most 3 rounds per run.
+- *Link proof.* A device that makes a new-device link adds a random 32-byte secret `t` to the
+  link's fragment (`#harmony-pair=<b64u t>`); browsers do not send fragments, and servers never
+  store them. The new device is given the link in Harmony (pasted, or opened by the app), opens
+  the link without its fragment, and once signed in publishes `link_proof = HMAC-SHA256(t,
+  "harmony-chat.v0 pairing link" || L(fid) || L(session_id) || L(K))` with its commitment. The
+  device that made the link, within 20 minutes and once, checks the proof against the key `K` of
+  the session's certificate and approves that key without a prompt (`via: new_device_link`). A
+  link opened only in a browser, or a code typed in, carries no secret: the comparison code is
+  used then.
+- *Recovery.* A device with no approved device to ask opens the vault with the recovery code or
+  a passkey (§4.9.2) and approves itself with the vault approver key (`via: recovery` or
+  `passkey`). This requires an earlier `vault` statement.
+- *Starting fresh.* With neither, the user can make the device a new root (`via: reset`,
+  `reset: true`, a sensitive action). The actor's other devices are no longer approved, members
+  record a reset, and history is only what the vault or other members can give.
+
+**Migration.** Devices that existed before approvals are kept in the groups they are in (the
+provider marks them `legacy`) but added to no new group. The first upgraded device of an actor
+without a root publishes a root (`via: migration`) and a `device` statement for every other
+device of the actor in its personal group (§4.3.7), whose keys it validates as for any leaf.
+Legacy devices outside the personal group wait for approval like new ones.
