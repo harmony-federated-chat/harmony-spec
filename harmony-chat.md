@@ -1159,8 +1159,9 @@ To start a DM with `bob@other.example`, Alice's client:
 2. Looks for an existing DM: `GET /dms?with=bob@other.example` on Alice's provider and on
    Bob's provider (Bob's provider answers only for DMs it hosts that include the caller). If
    one exists, it is reused.
-3. Otherwise creates the DM on Alice's provider (§5.6), builds its MLS group with Bob's devices
-   (§4.3.5), and posts an inbox item to Bob's provider (§5.13) so Bob's clients learn about it.
+3. Otherwise creates the DM on Alice's provider (§5.6) and posts an inbox item to Bob's provider
+   (§5.13) so Bob's clients learn about it. Bob's devices join the DM's MLS group (§4.3.5) only
+   when Bob accepts (v0.2: §3.3.1; before v0.2 they were added at once).
 
 Bob's clients read the inbox when they connect and whenever the provider sends `inbox.item`.
 For each item they check the DM on the named host with an FSAT (`GET /dms`), add it to the DM
@@ -1175,6 +1176,90 @@ smaller channel id (a ULID, so the one created first) is canonical:
   message is lost from view.
 - New messages go to the canonical DM, and a client never creates a DM when it finds one in
   step 2.
+
+#### 3.3.1 Message requests (v0.2)
+
+A DM from someone the recipient has not agreed to hear from is a **request**. Nobody can put
+a conversation, or their own devices, in front of another person without that person accepting.
+
+**What a request is.** `POST /dms` (§5.6) creates the channel on the creator's host as before,
+but every participant other than the creator is **pending** (`accepted: false`) until they
+accept. Pending participants:
+
+- are not in `R(g)` or `D(g)` (§4.3.3): the DM's MLS group holds only the creator's devices, no
+  key package of a pending participant is claimed and no device of theirs is looked up;
+- receive no `dm.create` and no message, typing, presence, read or reaction events for the
+  channel, and the host answers every read, send, typing and read-state route for the channel
+  with `NOT_FOUND`;
+- can see the channel in `GET /dms` (so that they can check a request), with `request: true`.
+
+The creating client then posts an inbox item to the recipient's provider (§5.13). Its kind is
+`dm.request` and it carries the **first message** sealed to the recipient's DM request key
+(§4.3.8). The recipient's provider decides whether the request skips the requests list
+(below); the host does not.
+
+**Who skips the request.** The recipient's provider alone decides, for requests from its own
+users and from other servers alike; a remote server cannot skip the rule by posting a `dm` item
+or by claiming consent. The first of these that applies makes the item a plain `dm` item
+(the recipient's client accepts it itself, without showing a request); otherwise it is stored
+as `dm.request`:
+
+1. The sender is blocked: the item is dropped (§5.13).
+2. **Consent** is recorded for the sender (`chat_dm_consent`): the recipient accepted a request
+   from them, accepted their personal invite (§5.7: an invite the recipient made, used by the
+   sender), or started a DM with them (the recipient wrote first).
+3. The recipient's setting `dm_from` (§5.6) is `anyone`.
+4. The sender and the recipient are both members of a community hosted by the provider whose
+   `allow` toggle (§5.6) is on. A toggle without a value is on when `dm_from` is `community`
+   and off otherwise. Communities hosted on other servers are not known to the provider and do
+   not count; clients MUST NOT apply this rule themselves.
+
+The default for `dm_from` is `nobody`: everyone not covered by consent sends a request. The
+value `friends` is reserved; servers answer it `VALIDATION_FAILED` until a friends feature
+exists.
+
+**Group DMs.** Adding someone (`POST /dms` with more recipients, or `PUT
+/dms/{cid}/recipients/{fid}`) is a request for each new participant, with the same rules. A
+pending participant joins the group's MLS only on accept.
+
+**Accepting.** The recipient's client calls `POST /dms/{cid}/accept` on the host (§5.6) and then
+`POST /inbox/{id}/accept` at its provider, which records consent. The host sets `accepted`,
+sends `dm.create` to the recipient and `dm.update` to the others, and the group is
+reconciled (§4.4.3): the recipient's devices join like any participant added to a group DM
+(§4.3.5), and request the keys of earlier messages, so the first message, which the creator also
+sent normally into the group, becomes readable by the normal MLS and credential checks (§4.8).
+The sealed copy in the request is shown until then.
+
+**Ignoring and blocking.** *Ignore* keeps the request in the requests list (`PATCH /inbox/{id}`,
+`ignored: true`) without a notification or unread count. *Block* blocks the sender (§5.6),
+removes all their items, and may report the request (§4.11, §5.13). Neither tells the sender.
+
+**While a DM is a request**, the recipient's client MUST NOT, and the recipient's provider and
+the host do not let it:
+
+- tell the sender whether the request was read: the client makes no request to the sender's host
+  or provider for a request (not for its profile, avatar, or the DM), and the sealed first
+  message and the display name come from the item;
+- send read receipts, typing or presence to the sender;
+- load attachments, embeds or link previews, or fetch any link in the first message;
+- show the first message other than as plain text marked *unverified*.
+
+The sender's client sees the DM as "waiting for an answer"; the host lets a creator send at most
+one message (§7) to a channel with only pending participants, so that a request cannot become a
+stream. Hosts MUST NOT reveal to the creator whether the item was delivered, shown, ignored or
+dropped.
+
+**Existing DMs.** A server upgraded to v0.2 treats every DM and group DM participant as accepted
+(migration). Clients treat a DM they already have as accepted, whatever an item says.
+
+**Personas.** A DM created as a persona (§2.11.5) carries the persona certificate in the same
+`POST /dms`. The request's `display_name` is then the persona's name, never the root profile's, and
+`GET /dms` shows the certificate in `personas` to the pending participant as it does to others.
+
+**Is this DM a request?** `GET /dms` marks channels where the caller has not accepted yet with
+`request: true`, and lists the participants that have not accepted in `pending_recipients`.
+Any feature that depends on both sides taking part (read receipts, typing, presence) MUST check
+that no participant is pending (`dm_is_request`).
 
 ### 3.4 What the host stores and sees
 
@@ -1586,6 +1671,9 @@ The host then sends that device a reconcile lease (§4.4.3) that adds every devi
 participant, so all of them come in with the first commit and its Welcome. Devices without an
 available key package join later by external commit (§4.4.5).
 
+(v0.2) Only **accepted** participants are in `D(g)`: a participant of a DM joins the group when
+they accept the request (§3.3.1), not before.
+
 #### 4.3.6 Permission changes and scope rebuilds
 
 - Role assignment, role permission changes, joins, kicks, bans and leaves change `D(g)` for
@@ -1607,6 +1695,65 @@ Every actor has one personal group on its provider, holding all its devices. It 
 
 Its first device creates it on first login, like §4.3.4 (the provider sends `mls.group_needed`
 with kind `personal`).
+
+#### 4.3.8 DM request key (v0.2)
+
+A message request (§3.3.1) is delivered before the recipient's devices are in any group. Its
+first message is therefore sealed with HPKE (RFC 9180) to a key the recipient published for that
+purpose, the **DM request key**, which nobody but the recipient's approved devices can open.
+
+- **Algorithm.** HPKE base mode, KEM `MLKEM768-X25519` (X-Wing, the same hybrid KEM as the MLS
+  ciphersuite of §4.2.1), KDF HKDF-SHA256, AEAD AES-128-GCM. The key is a post-quantum hybrid, so
+  a recorded request cannot be opened later. `info` is `"harmony-chat.v0 dm-request" 0x00 <to>`
+  with `<to>` the recipient's FID; `aad` is `<from> 0x00 <channel_id>`.
+- **Statement.** The public key is published in a statement signed (hybrid signature, §4.2.6)
+  by the identity key of an **approved device** of the actor (§4.2.7):
+
+```json
+{ "context": "harmony-chat.v0.dm-request-key", "fid": "bob@example.org",
+  "key_id": "01JE...", "kem": "mlkem768-x25519", "public": "<b64u>",
+  "session_id": "s7f3a9c1", "serial": "1764720000", "issued_at": 1764720000000,
+  "signature": "<b64u hybrid signature>" }
+```
+
+  `key_id` is a ULID. `serial` is the serial of the signer's ID-Cert (as `uint64s`, §1.4).
+  `signature` covers the JCS of the object without it.
+- **Publishing.** `PUT /me/request-key` (§5.2). The provider checks that the statement is for
+  the caller's actor, that `session_id` is the caller's own approved session, and the signature
+  against the certificate `serial` (`SIGNATURE_INVALID`, `NOT_ENTITLED`). A newer `issued_at`
+  replaces the older statement; `GET /actors/{fid}/request-key` serves the current one without
+  authentication, like device approvals (§5.10.7).
+- **Checking.** A sender MUST verify the statement before sealing: the certificate's chain to the
+  actor's home server (core §9.5), the signature, and that `session_id` is approved with that
+  certificate's key in the actor's approval statements (§4.2.7). It also pins nothing: a request
+  key is checked every time.
+- **Sharing.** The private key is shared by the actor's own devices, never with the provider. A
+  device that has none and cannot find a published statement signed by itself or by a device
+  that shares it generates one and publishes it. It goes to the actor's other devices in the
+  personal group (§4.3.7) in `device_sync` part 0 (`request_key`: `{ "key_id", "public": b64u, "private": b64u }`,
+  §4.6.5) and in a `request_key` application message to the personal group whenever it changes.
+  A receiver MUST check that the sender is a device of its own actor.
+- **Rotation.** Whenever a device of the actor is retired (§5.10.6) or approvals are reset
+  (§4.2.7), an approved device that remains generates a new key, publishes it and sends it to the
+  remaining devices. Devices keep the private halves of the last 4 keys so that items already
+  in the inbox can be opened; items sealed to a key the device no longer has show without
+  preview.
+- **Payload.** The plaintext (JCS) is a signed object of the sender's device:
+
+```json
+{ "context": "harmony-chat.v0.dm-request", "from": "alice@a.example",
+  "to": "bob@b.example", "host": "a.example", "channel_id": "01JE...",
+  "channel_type": "dm", "display_name": "Alice", "text": "hi Bob",
+  "session_id": "s1", "serial": "1764720000", "sent_at": 1764720000000,
+  "signature": "<b64u hybrid signature by the session's identity key>" }
+```
+
+  `text` is at most 2000 characters, plain (no formatting, no attachments). The recipient checks
+  `to`, `from`, `host` and `channel_id` against the item and the signature against the ID-Cert,
+  and shows the message as *unverified* until it has accepted and the message arrives in the
+  group through the checks of §4.8.
+- **Fallback.** If the recipient has published no request key (an older client), the request
+  carries no preview: the recipient sees the sender and "wants to message you".
 
 ### 4.4 Delivery service and membership changes
 
@@ -1850,6 +1997,11 @@ channel is opened).
 
 Sent in parts of at most 1000 keys, `vault` only in part 0. Receivers MUST check the sender's
 credential FID equals their own.
+
+(v0.2) Part 0 may also carry `"request_key": { "key_id": "01JE...", "public": "<b64u>", "private": "<b64u>" }`, the
+DM request key (§4.3.8). The same object in an application message `{ "type": "request_key",
+"request_key": {...} }` to the personal group distributes a new or rotated key; receivers check
+the sender is a device of their own actor, as for `device_sync`.
 
 Because MLS application messages that are routed to one recipient are skipped by other members,
 sending devices MUST NOT send more than 500 targeted application messages in one epoch of a
@@ -2145,6 +2297,28 @@ Not protected against:
   - *Hiding devices.* The server can withhold statements or `device.add`; that keeps devices out
     (denial of service) but cannot add one.
   - *Metadata.* The server sees the statements: which sessions approved which.
+- **What the provider and host learn from a DM request (v0.2).**
+  - *Recipient's provider.* The item names the sender, the host and the channel, and carries the
+    sealed first message. It cannot open it (the private key is shared only among the
+    recipient's devices, §4.3.8). It learns whether the recipient accepted, ignored, blocked or
+    reported the request, because those are calls to it, as it learns every block (§5.6).
+  - *Sender's host (the sender's provider).* It learns the request exists. It does not learn
+    that it was delivered, read, ignored or blocked: the recipient's client does not contact it
+    for a request. It learns that the recipient accepted when the recipient calls `POST
+    /dms/{cid}/accept`, and sees the recipient's devices only then, when the group adds them.
+  - *The sender* never learns more than the host does, and sees "waiting for an answer".
+  - *Device list.* A request claims no key package and requests no device list. The public
+    request key's statement names one approved session and the ID-Cert serial of the signer, and
+    the actor's approval statements are public anyway (§5.10.7).
+  - *A forged request.* Anyone can seal to a request key, so the payload is signed by a device
+    ID-Cert and shown as unverified until accept. A sender can still lie about its display name
+    (checked against the profile only after accept). A sender that is a foreign server's
+    account can send at most the rate limits of §7 per server.
+  - *Skip rules.* A remote server cannot skip the request by claiming consent: only state the
+    recipient's provider holds counts. A provider that wants to expose its users to every
+    request can set `dm_from: anyone` itself; that is the recipient's setting, not the server's.
+  - *Compromised request key.* Whoever holds it reads the unaccepted requests sealed to that key;
+    rotation (§4.3.8) limits this to requests before the rotation.
 - **Members.** Any member who can read a channel can copy its content. In public communities,
   anyone who may join can read the history (with `READ_MESSAGE_HISTORY`).
 - **`READ_MESSAGE_HISTORY` between members of one scope.** Enforced by the host's routing, not
@@ -2252,6 +2426,14 @@ without `folder` leaves its folder. Deleting a folder dissolves it: its communit
 the list at the top level. Every change to the list is pushed to the actor's devices as
 `spaces.update` (§6.3.4).
 
+**v0.2: DM request key** (§4.3.8):
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `PUT /me/request-key` | Own | `{ "statement": RequestKeyStatement }` → 204 |
+| `GET /actors/{fid}/request-key` | none | → `{ "statement": RequestKeyStatement }`, or `NOT_FOUND` if none is published |
+
+
 ### 5.3 Communities (host)
 
 | Method, path | Auth | Request → Response |
@@ -2321,6 +2503,24 @@ in the same transaction and then emits events.
 `POST /dms` is limited to the caller's own provider, so a DM is always hosted by its creator's
 provider (§3.1). The host rejects a second `dm` between the same two actors on the same host
 by returning the existing one with `200`.
+
+**v0.2: requests.** `POST /dms` creates the DM with the creator as the only accepted
+participant (§3.3.1); a recipient that is local to the host and whose provider rules (§3.3.1)
+say "skip" is accepted at once, and the DM starts as before. The Channel gains `request` (the
+caller is a pending participant) and `pending_recipients` (FID[], participants who have not
+accepted).
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `POST /dms/{cid}/accept` | S, pending participant | → Channel. Accepts; idempotent for an accepted participant. |
+| `GET /me/dm-settings` | Own | → `{ "dm_from": "nobody" \| "community" \| "anyone", "communities": { "<community_id>": bool } }` |
+| `PUT /me/dm-settings` | Own | `{ "dm_from"? }` → same |
+| `PUT /me/dm-settings/communities/{id}` | Own | `{ "allow": bool \| null }` → same (`null` removes the explicit value) |
+
+The host rejects a second message by the creator into a channel whose participants are all
+pending with `409 DM_REQUEST_PENDING`. It records no read state, typing or presence for a
+pending participant.
+
 
 Blocking: `PUT /me/blocks/{fid}`, `DELETE /me/blocks/{fid}`, `GET /me/blocks` (Own, on the
 provider; the list is plaintext there). The provider drops inbox items from blocked actors
@@ -2649,7 +2849,28 @@ The server MUST verify the content type by magic bytes and SHOULD re-encode to W
 
 The provider drops items from actors the recipient blocked and rate-limits per sender (§7). The
 recipient's client checks the item by fetching `GET /dms` on the named host (with an FSAT) and
-then adds the DM to its space list. Inbox items carry no message content.
+then adds the DM to its space list. Inbox items carry no message content (v0.2: except the sealed
+first message of a request, §4.3.8).
+
+**v0.2: requests.** `POST /inbox/{fid}` also takes `{ "kind": "dm.request", "host",
+"channel_id", "channel_type": "dm" | "group_dm", "request"?: { "key_id", "kem_output": b64u,
+"ciphertext": b64u } }` (sealed to the DM request key, §4.3.8; at most 16 KiB). The provider
+applies the rules of §3.3.1 and stores the item as `dm` (skips the list) or `dm.request`,
+whichever kind the sender posted; it always answers `202` with an empty body. Items:
+
+`{ "id", "from", "kind": "dm" | "dm.request", "host", "channel_id", "channel_type", "created_at",
+"ignored": bool, "request"?: {...}, "from_profile"?: { "display_name", "avatar" } }`
+
+`from_profile` is set only for senders of this server. For `dm.request` the provider also
+limits (§7): requests per sender actor, per sending server (other servers), and the pending
+items per recipient (further ones are dropped silently like blocked ones).
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `PATCH /inbox/{id}` | Own | `{ "ignored": bool }` → 204 |
+| `POST /inbox/{id}/accept` | Own | → 204. Records consent for the sender, deletes the item. |
+| `POST /inbox/{id}/report` | Own | `{ "note"?: string }` → 204. Stores the item and its sealed payload, opened by the recipient and re-sealed to nobody: the report holds the signed payload (§4.3.8) and the sender's ID-Cert so that the operator can verify it (§4.11). |
+
 
 ### 5.14 Vault (provider)
 
@@ -2748,10 +2969,10 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 
 | `t` | Recipients | `data` |
 |---|---|---|
-| `dm.create`, `dm.update` | participants | Channel |
+| `dm.create`, `dm.update` | participants (v0.2: accepted ones; `dm.create` also goes to a participant when they accept, §3.3.1) | Channel |
 | `dm.remove` | the removed participant | `{ "id", "reason": "left" \| "removed" }` |
 | `presence.update` | devices that share a focused community or a DM with the actor, and the actor's own devices | Presence |
-| `inbox.item` (provider) | the actor's devices | inbox item (§5.13) |
+| `inbox.item` (provider) | the actor's devices | inbox item (§5.13; v0.2: kind `dm` or `dm.request`, §3.3.1) |
 | `spaces.update` (provider) | the actor's devices | `{ "items": [Space] }` |
 | `profile.update` (provider) | the actor's devices | Profile (§2.8) |
 | `device.add` (provider) | the actor's devices | `{ "session_id", "client_hint", "sign_in_method", "approver_session", "signed_in_at", "approved", "commitment", "link_proof" }` (labels informational, §4.2.7) |
@@ -2852,6 +3073,7 @@ configurable ones marked (c).
 | Read receipts (v0.2) | `read.update` 1 per 2 seconds per actor per community channel; `read-positions` pages of 100 |
 | Reactions | 10 per 5 seconds per actor |
 | Inbox items | 20 per hour per sender per recipient |
+| DM requests (v0.2) | 30 per hour per sender actor (c), 300 per hour per sending server other than the provider (c), 500 pending items per recipient (c); one message into a channel whose participants are all pending; first message 2000 characters, sealed request 16 KiB |
 | Upload slot validity | 1 hour; unattached uploads deleted after 24 hours |
 | Public images | 2 MiB |
 | Slow mode | 0–21600 seconds |
@@ -2960,6 +3182,7 @@ it may need manual setup by an admin or a user.
 - Members: list, nickname, role assignment, kick, ban, unban, leave.
 - Invites: create, preview, accept, revoke; invite URL handled by the web client.
 - DMs and group DMs, inbox items, blocks.
+- DM message requests (v0.2, §3.3.1): request key, sealed first message, accept, ignore, block and report, delivery rules and settings, rate limits.
 - Messages: send, edit, delete, reply, reactions (Unicode emoji), attachments with thumbnails,
   mentions (users, roles, everyone) with mention counts.
 - Typing, presence (with `focus`), read state.
