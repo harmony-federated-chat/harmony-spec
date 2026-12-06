@@ -111,6 +111,7 @@ Provider (per actor)
   "name": "Rust Friends",
   "description": "Talk about Rust",
   "icon": "01JE7R3A1D2E3F4G5H6J7K8M9N",
+  "banner": null,
   "owner": "alice@example.org",
   "member_count": 42,
   "created_at": 1764720000000
@@ -124,11 +125,12 @@ Provider (per actor)
 | `name` | string | 1–100 characters. |
 | `description` | string? | ≤ 1000 characters. |
 | `icon` | ULID? | ID of a public image (§5.12). |
+| `banner` | ULID? | (v0.2) ID of a public image (§5.12), shown above the channel list. Set like `icon`. |
 | `owner` | FID | Exactly one owner. The owner has every permission. |
 | `member_count` | number | |
 | `created_at` | ts | |
 
-Community name, description and icon are visible to the host in plaintext, because invite
+Community name, description, icon and banner are visible to the host in plaintext, because invite
 previews (§5.7) must render before the viewer is a member. See Q5.
 
 When a community is created the host MUST create the `@everyone` role (id equal to the community
@@ -207,7 +209,8 @@ Community channels, categories and DMs share one object type.
 | `recipients` | FID[]? | `dm` and `group_dm` only: all participants, including the caller. |
 | `owner` | FID? | `group_dm` only: the participant who can rename it and remove others. |
 | `icon` | ULID? | `group_dm` only. |
-| `slowmode_seconds` | number | (v0.2) Slow mode (§2.12): 0 (off, the default) to 21600. `text` and `announcement` channels only; absent or 0 elsewhere. Hosts that predate v0.2 omit it, and clients read a missing value as 0. |
+| `slowmode_seconds` | number | (v0.2) Slow mode (§2.13): 0 (off, the default) to 21600. `text` and `announcement` channels only; absent or 0 elsewhere. Hosts that predate v0.2 omit it, and clients read a missing value as 0. |
+| `personas` | object? | (v0.2) `dm` and `group_dm` only: FID → PersonaCert of the participants presenting a persona here (§2.11.5). |
 | `created_at` | ts | |
 
 Channel types:
@@ -237,17 +240,17 @@ Permissions are a 64-bit bitset, encoded as `uint64s`. Bit `n` has value `2^n`.
 | 4 | `ATTACH_FILES` | channel | Upload attachments. |
 | 5 | `EMBED_LINKS` | channel | Link previews in the member's messages are shown. |
 | 6 | `MENTION_EVERYONE` | channel | `everyone` mentions and mentions of non-mentionable roles notify. |
-| 7 | `MANAGE_MESSAGES` | channel | Delete other members' messages, remove others' reactions. Also bypasses slow mode (§2.12). |
+| 7 | `MANAGE_MESSAGES` | channel | Delete other members' messages, remove others' reactions. Also bypasses slow mode (§2.13). |
 | 8 | `MANAGE_CHANNELS` | channel | Create, edit, delete and reorder channels and categories. |
 | 9 | `MANAGE_ROLES` | channel | Manage roles (community) and overwrites (channel). |
 | 10 | `CREATE_INVITE` | channel | Create invites. |
 | 11 | `MANAGE_COMMUNITY` | community | Edit name, description and icon; manage and revoke all invites. |
-| 12 | `KICK_MEMBERS` | community | Kick members; (v0.2) time members out (§2.13). |
+| 12 | `KICK_MEMBERS` | community | Kick members; (v0.2) time members out (§2.14). |
 | 13 | `BAN_MEMBERS` | community | |
 | 14 | `CHANGE_NICKNAME` | community | Change one's own nickname. |
 | 15 | `MANAGE_NICKNAMES` | community | Change other members' nicknames. |
 | 16 | `MODERATE_REPORTS` | community | Receive and resolve reports (§4.11). |
-| 17 | `VIEW_AUDIT_LOG` | community | (v0.2) Read the audit log (§2.11) and receive `audit.create`. |
+| 17 | `VIEW_AUDIT_LOG` | community | (v0.2) Read the audit log (§2.12) and receive `audit.create`. |
 | 18 | `CONNECT` | channel | Reserved for voice. |
 | 19 | `SPEAK` | channel | Reserved for voice. |
 | 20 | `VIDEO` | channel | Reserved for voice (camera and screen share). |
@@ -326,7 +329,8 @@ Community-scope bits are taken from the base permissions only.
 **Personas.** A member may present a persona (core §3.4, §8) instead of the root identity in one
 community. `persona` is a persona certificate: `{ "statement": {...}, "signature": b64u }` where
 the statement is `{ "context": "harmony.persona.v0", "fid", "pid", "session_id", "cert_serial",
-"scope": "chat:<community id>", "profile": { "display_name"?, "bio"?, "avatar"? }, "issued_at" }`
+"scope": "chat:<community id>", "profile": { "display_name"?, "bio"?, "avatar"?, "banner"? }, "issued_at",
+"expires_at" }` (`expires_at` and `banner` are new in v0.2, see §2.11.4)
 and the signature is the hybrid Ed25519 + ML-DSA-87 signature (§4.2.6) of the session key named
 by `session_id` and `cert_serial` over the JCS bytes of the statement. `pid` is never `root`. The
 `scope` binds the certificate to one community, so it cannot be replayed elsewhere, and it carries
@@ -335,7 +339,9 @@ about the member's other personas. Clients MUST verify the certificate (signatur
 ID-Cert of the named session, current status per core §9.5) before showing the persona's name and
 avatar, and show the root identity (nickname or profile) otherwise. The `fid` stays visible in
 the member's details: the root identity cannot be hidden (core §8.1), and moderation, bans and
-roles apply to it. `nick` takes precedence over the persona's display name when set.
+roles apply to it. `nick` takes precedence over the persona's display name when set. (v0.2) A
+certificate past its `expires_at` is not shown and the member appears as the root identity;
+§2.11 has the full rules, including personas in DMs.
 
 Bans: `{ "fid": FID, "reason": string?, "banned_by": FID, "created_at": ts }`. A banned actor
 cannot accept invites and is removed from the community when banned.
@@ -378,11 +384,16 @@ revoking) is as above. A personal invite counts each accepting actor once. The i
 Profile (public, plaintext, stored by the provider):
 
 ```json
-{ "fid": "alice@example.org", "display_name": "Alice", "avatar": "01JE...", "bot": false }
+{ "fid": "alice@example.org", "display_name": "Alice", "avatar": "01JE...", "bot": false,
+  "bio": null, "banner": null }
 ```
 
 `display_name` is 1–32 characters or `null` (clients then show the FID localpart). `avatar` is a
 public image id on the provider (§5.12). `bot` is `true` for automated actors (core §6.9).
+(v0.2) `bio` is plain text of 1–256 characters or `null`, and `banner` a public image id like
+`avatar`; §2.11.1 has the rules. (v0.2) `created_at` (milliseconds, read-only, may be absent) is
+when the provider made the account; it belongs to the root profile only and a client does not show
+it where a persona is presented (it would date the account behind the persona).
 
 Device (provider-side, one per active session that has published key packages):
 
@@ -806,7 +817,136 @@ marker for its author; the marker appears under the other participants' messages
 one message stack. In community channels a client shows at most 5 and then "+N", with the full list
 (names and read times, from the positions it has) on click. Clients without avatars use initials.
 
-### 2.11 Audit log (v0.2)
+### 2.11 Profile pages and personas (v0.2)
+
+#### 2.11.1 Profile fields
+
+A profile (§2.8) has, besides `display_name`, `avatar` and `bot`:
+
+- `bio`: plain text, 1–256 characters, newlines allowed, other control characters not. Clients
+  show it as plain text, never as Markdown or HTML (so it needs no escaping rules beyond
+  those of any text). An empty string clears it, like `null`.
+- `banner`: the ID of a public image of the provider (§5.12), shown as a wide strip above the
+  profile. The same rules as `avatar` apply: the server checks that the image exists
+  (`VALIDATION_FAILED` otherwise) and re-encodes it (§5.12). Clients crop it to a wide strip.
+
+`PATCH /me/profile` takes `bio` and `banner` next to the old fields; an absent field is left
+alone, `null` clears it. The account-name fallback of §2.8 only concerns `display_name`: a missing
+chat `bio` or `banner` stays missing.
+
+#### 2.11.2 The profile page
+
+A client shows an actor's profile page when the user picks the actor's name or picture in a
+message, the member list or a DM. It SHOULD show:
+
+- display name, avatar, banner, bio, and a bot marker for `bot` actors (also next to the name on
+  messages and in member lists);
+- the actor's server, `Fid::host()` of its FID (the visible domain name with its port, core
+  §5.2), because the actor may not be of the viewer's server;
+- presence and custom status where the client has them (§2.10);
+- the mutual communities: the viewer's own communities in which the actor is a member. The
+  viewer's client computes them with `GET /communities/{id}/members/{fid}` on each of its own
+  communities. The actor's home server does not know them, and MUST NOT be asked;
+- in a community: the actor's roles there and `joined_at` (§2.6);
+- if the actor presents a persona there (§2.11.3): the persona's profile, a "Persona" marker, and
+  the root identity, always visible (core §8.1: the root cannot be hidden), as the FID.
+
+The profile of an actor of another server comes from that actor's provider (§3.2: `GET
+/actors/{fid}/profile` on its home server); the viewer's own provider is not involved. A client
+that cannot reach it shows what it has (the persona certificate, the name from the member list)
+and says that the rest is unavailable.
+
+The account creation date is not part of the profile and is not shown: it would tell every
+server and member how old an account is.
+
+#### 2.11.3 Persona profiles
+
+Each persona (core §8.2) has its own full profile: `display_name`, `bio`, `avatar`, `banner`.
+Wherever a persona is presented, its profile is the profile page's content, not the root's: the
+fields come from the persona certificate (§2.6, §2.11.4), so a reader needs nothing from the
+home server and learns nothing about the actor's other personas. A field the persona lacks is
+empty; it is not filled from the root profile (that would link the two). Display name and bio
+follow the root profile's rules, `avatar` and `banner` are public image IDs on the actor's
+provider (§5.12); the provider checks that they exist when the persona is created or changed.
+
+When the user edits a persona, the client signs a new certificate with the new profile for
+every community and DM in which the persona is presented and puts it there (§5.4, §5.6). The
+old certificate stays valid until it expires; hosts keep only the latest.
+
+#### 2.11.4 Persona certificates (v0.2)
+
+The certificate statement of §2.6 changes as follows:
+
+- `profile` carries `display_name`, `bio`, `avatar` and `banner` (every field a persona has).
+- `scope` is `chat:<community id>` or `dm:<channel id>` (§2.11.5).
+- `expires_at` (UTC seconds, required) ends the certificate's validity. The default lifetime a
+  client chooses is 14 days, the longest a host accepts is 30 days after `issued_at`. A client
+  MUST NOT show a persona from a certificate whose `expires_at` is in the past or whose
+  lifetime exceeds 30 days, and shows the root identity instead. A host answers `PUT` with an
+  already expired or over-long certificate with `VALIDATION_FAILED`, and does not return an expired
+  certificate in `Member` (`persona: null`).
+- A client re-issues its personas' certificates before they expire: when it starts and then at
+  least hourly, for every presented persona whose certificate has less than half of its
+  lifetime left (with a new `issued_at`, `expires_at`, and the persona's current profile).
+- Verification, by clients and hosts alike: signature with the key of the ID-Cert named by
+  `session_id` and `cert_serial`; that ID-Cert chains to the actor's home server, was valid at
+  `issued_at`, and the session was not revoked before `issued_at` (core §9.5, so a session
+  certificate renewed or expired since does not hide a valid persona certificate); `fid` is the member's; `scope` is the one the certificate was found in;
+  `issued_at` is not more than 5 minutes in the future; `expires_at` is in the future.
+
+#### 2.11.5 Personas in DMs
+
+A DM (`dm` or `group_dm`) takes part in the same persona mechanism, with the scope
+`dm:<channel id>`. A participant presents the root identity or one persona in each DM it takes
+part in. Its choice binds to that DM only: the certificate cannot be replayed in another DM or
+in a community.
+
+- The DM's host (the creator's provider, §3.1) stores one persona certificate per participant.
+  `PUT /dms/{cid}/recipients/@me/persona` and `DELETE /dms/{cid}/recipients/@me/persona` set and
+  clear it, with the same checks as for communities (§5.4: `fid` is the caller, scope is
+  `dm:<cid>`, `issued_at` and lifetime, signature against the named ID-Cert). The
+  caller may be of any server (the call carries its FSAT, §3.2).
+- The Channel object of a DM has `personas`: an object from FID to PersonaCert for the
+  participants that present one (empty or absent otherwise). Changes arrive as `dm.update`.
+- The other side verifies the certificate itself (§2.11.4): the host's word is not trusted
+  for it. It shows the persona's name and avatar for that participant, in the DM list, the
+  DM header and on messages in that DM, and the root FID stays visible on the profile page. A
+  certificate that does not verify is not shown.
+- Message envelopes are unchanged: they are signed by the session key, as before, so
+  the sender's FID and the verification states of §4.8.3 do not depend on the persona.
+
+#### 2.11.6 Choosing the persona
+
+When an actor has personas, a client asks which identity to use before it joins a community
+(from an invite) or creates one, and before it opens a DM; the choices are the root identity
+and each persona. The choice can be changed later from the community's menu and the DM's
+menu (`PUT`/`DELETE`). A client does not ask an actor without personas.
+
+The choice is carried **with** the request that creates the membership, so that no other member
+ever sees the actor with the root profile first:
+
+- `POST /invites/{code}/accept` takes an optional `{ "persona": <PersonaCert> }` for scope
+  `chat:<community id>` (the ID is in the invite preview). The host checks it before it changes
+  anything: a bad certificate refuses the join, uses up no invite and adds no member. The
+  member is stored with the persona and the first `member.add` carries it.
+- `POST /dms` takes an optional `id` (a ULID the creator picks) and `persona` for scope
+  `dm:<id>`; the creator's persona is on the DM in its first `dm.create`. If the DM exists
+  already the request returns it unchanged, and the client sets the persona with `PUT`.
+- A community's creator is its only member until somebody is invited, so setting the persona
+  right after `POST /communities` exposes nothing. A participant who is invited into a DM
+  chooses after the DM exists; the DM names the participant by FID anyway.
+
+What the persona hides, and what it cannot hide (core §8.1): other members never see the root
+profile (`display_name`, `bio`, `avatar`, `banner`) or the actor's other personas where a
+persona is presented. They do see the actor's `fid`: it is the key of the member in `Member`
+lists and `member.add`, the author of every message and its signature, the `recipients` of a
+DM, and the `fid` of the MLS credential (§4.2.4) every device of the actor presents in the
+group. Roles, bans, moderation and reports apply to that `fid`, which is why it is shown on the
+profile page next to the persona's name. A persona is a separate name and picture, not
+anonymity. A member's `nick` (when set) takes precedence over the persona's display name in
+that community (§2.6).
+
+### 2.12 Audit log (v0.2)
 
 The host records what members with moderation and administration rights do in a community, so
 other administrators can see who changed what. Members with `VIEW_AUDIT_LOG` (and the owner and
@@ -830,7 +970,7 @@ other administrators can see who changed what. Members with `VIEW_AUDIT_LOG` (an
 | Field | Type | Notes |
 |---|---|---|
 | `id` | ULID | Assigned by the host; ascending in time. |
-| `actor` | FID or `"system"` | Who acted. Members of other servers appear under their own FID (§3.2). `system` means the host acted by itself, for a rule of §2.14. |
+| `actor` | FID or `"system"` | Who acted. Members of other servers appear under their own FID (§3.2). `system` means the host acted by itself, for a rule of §2.15. |
 | `action` | string | One of the actions below. Clients MUST show unknown actions generically. |
 | `target_type` | string | `community`, `channel`, `role`, `member`, `invite`, `message`, `report` or `automod`. |
 | `target_id` | string? | The id of the object (a FID for members, the invite code for invites), if it has one. |
@@ -856,13 +996,13 @@ Actions and their `changes`:
 | `member.kick` | `member` | |
 | `member.ban` | `member` | `{ "delete_messages_seconds" }` |
 | `member.unban` | `member` | |
-| `member.timeout` | `member` | `{ "until": ts? }`; `null` or absent clears the timeout (§2.13) |
+| `member.timeout` | `member` | `{ "until": ts? }`; `null` or absent clears the timeout (§2.14) |
 | `invite.create` | `invite` | `{ "channel_id", "max_uses", "expires_at" }` |
 | `invite.revoke` | `invite` | |
 | `message.delete` | `message` | `{ "author": FID }`; recorded only when a member other than the author deletes it |
 | `report.update` | `report` | `{ "status": "resolved" \| "dismissed" }`; the moderator's note is the `reason` |
-| `automod.update` | `automod` | `{ "host_rules": bool, "client_rules": bool, "rules"? }`: which part changed. A host rule change carries the new rule set as `rules` (it is plaintext metadata); a content rule change (`channel_id` set) carries nothing of the rules, which are encrypted (§2.14b). |
-| `automod.trigger` | `member` | `{ "rule", "actions" }`, with `actor` `system` and `channel_id` set: a host rule matched a message and its `alert` action ran (§2.14a). The target is the sender. |
+| `automod.update` | `automod` | `{ "host_rules": bool, "client_rules": bool, "rules"? }`: which part changed. A host rule change carries the new rule set as `rules` (it is plaintext metadata); a content rule change (`channel_id` set) carries nothing of the rules, which are encrypted (§2.15b). |
+| `automod.trigger` | `member` | `{ "rule", "actions" }`, with `actor` `system` and `channel_id` set: a host rule matched a message and its `alert` action ran (§2.15a). The target is the sender. |
 
 Rules for the log:
 
@@ -887,7 +1027,7 @@ Rules for the log:
   role is granted it. Hosts of v0.1 do not have the route (`UNSUPPORTED` or `NOT_FOUND`), and
   clients hide the screen when the capabilities list (core §13.2) lacks it.
 
-### 2.12 Slow mode (v0.2)
+### 2.13 Slow mode (v0.2)
 
 A channel's `slowmode_seconds` (§2.4) is the least time between two messages of one member in
 the channel. The host enforces it, because it sees when envelopes arrive (§3.4):
@@ -905,7 +1045,7 @@ the channel. The host enforces it, because it sees when envelopes arrive (§3.4)
 - Clients show a countdown in the composer from the time of their own last message (or from
   `retry_after` of a refusal) and do not send before it ends. The host is the authority.
 
-### 2.13 Member timeouts (v0.2)
+### 2.14 Member timeouts (v0.2)
 
 A timeout stops a member from posting for a while without removing them. While a timeout is
 active the host refuses `message`, `edit` and `reaction` envelopes of the member in the
@@ -915,7 +1055,7 @@ cleared early. It needs `KICK_MEMBERS` and the role hierarchy of §2.3 (the owne
 out), and is recorded in the audit log. The host sends `member.timeout` to the community's
 members when one is set or cleared.
 
-### 2.14 Auto-moderation (v0.2)
+### 2.15 Auto-moderation (v0.2)
 
 Message content is end-to-end encrypted, so the host cannot read text and cannot filter it.
 Auto-moderation therefore has two parts with different guarantees.
@@ -947,7 +1087,7 @@ only what the host already sees (§3.4). A community has at most one rule set:
 `actions`: `block` refuses the envelope with `AUTOMOD_BLOCKED` (`details.rule` names the rule);
 `alert` records an `automod.trigger` entry (actor `system`) and
 sends `audit.create` to members with `VIEW_AUDIT_LOG` and `automod.alert` to those with
-`MODERATE_REPORTS`; `timeout` times the sender out for `timeout_seconds` (§2.13; recorded as
+`MODERATE_REPORTS`; `timeout` times the sender out for `timeout_seconds` (§2.14; recorded as
 `member.timeout` by `system`). If `block` is absent the message is still accepted, so a rule can
 be "alert only". Members with `MANAGE_MESSAGES`, `MANAGE_COMMUNITY`, `ADMINISTRATOR`, the
 owner, and holders of an `exempt_roles` role are not subject to the rules; `exempt_channels`
@@ -1048,7 +1188,7 @@ The host stores ciphertext and metadata only. The host sees:
 | Typing, presence, read state | History keys, MLS epoch secrets, vault contents |
 | MLS group membership (handshake messages are public, §4.2) | |
 | Reported messages, after a member reports them (§4.11) | |
-| Moderation actions and their reasons (the audit log, §2.11), slow-mode and timeout state, host auto-moderation rules (§2.14a) | The content rules of §2.14b (encrypted with the channel keys) |
+| Moderation actions and their reasons (the audit log, §2.12), slow-mode and timeout state, host auto-moderation rules (§2.15a) | The content rules of §2.15b (encrypted with the channel keys) |
 
 Read positions (§2.10.1, v0.2) are shared with the other people in a conversation unless the actor opted out; the host sees them either way.
 
@@ -2080,9 +2220,9 @@ Error body for every `4xx`/`5xx`:
 | 503 | `CONTINUITY_RESTRICTED` | The session is in continuity mode (core §11): its actor's home server cannot be reached, and its profile does not allow this request (see §9.3). |
 | 422 | `CERT_UNVERIFIABLE` | Author's ID-Cert or its status cannot be established now (not `currentVerified`). Clients retry with backoff. |
 | 429 | `RATE_LIMITED` | |
-| 429 | `SLOWMODE` | (v0.2) The channel's slow mode (§2.12). `details.retry_after`: seconds to wait. Has `Retry-After`. |
-| 403 | `MEMBER_TIMED_OUT` | (v0.2) The member is timed out (§2.13). `details.until`: end of the timeout. |
-| 403 | `AUTOMOD_BLOCKED` | (v0.2) A host auto-moderation rule refused the message (§2.14a). `details.rule`. |
+| 429 | `SLOWMODE` | (v0.2) The channel's slow mode (§2.13). `details.retry_after`: seconds to wait. Has `Retry-After`. |
+| 403 | `MEMBER_TIMED_OUT` | (v0.2) The member is timed out (§2.14). `details.until`: end of the timeout. |
+| 403 | `AUTOMOD_BLOCKED` | (v0.2) A host auto-moderation rule refused the message (§2.15a). `details.rule`. |
 | 501 | `UNSUPPORTED` | Feature reserved or deferred (e.g. voice channels). |
 
 ### 5.2 Space list and profile (provider)
@@ -2090,7 +2230,7 @@ Error body for every `4xx`/`5xx`:
 | Method, path | Auth | Request → Response |
 |---|---|---|
 | `GET /actors/{fid}/profile` | None | → Profile (§2.8). 404 if `fid` is not provided for here. |
-| `PATCH /me/profile` | Own | `{ "display_name"?: string?, "avatar"?: ULID? }` → Profile |
+| `PATCH /me/profile` | Own | `{ "display_name"?: string?, "avatar"?: ULID?, "bio"?: string?, "banner"?: ULID? }` → Profile (`bio` and `banner`: v0.2, §2.11.1) |
 | `GET /me/spaces` | Own | → `{ "items": [Space] }` (no pagination; ≤ 1000) |
 | `PUT /me/spaces/{key}` | Own | Space → Space |
 | `DELETE /me/spaces/{key}` | Own | → 204 |
@@ -2119,7 +2259,7 @@ the list at the top level. Every change to the list is pushed to the actor's dev
 | `POST /communities` | S | `{ "name": string, "icon"?: ULID }` → `{ "community": Community, "channels": Channel[], "roles": Role[] }` (defaults per §2.2) |
 | `GET /communities` | S | → `{ "items": [Community] }` communities the caller is a member of on this host |
 | `GET /communities/{id}` | S, member | → `{ "community", "channels", "roles", "me": Member }`; `channels` only those the caller can view (plus categories containing them) |
-| `PATCH /communities/{id}` | S, `MANAGE_COMMUNITY` | `{ "name"?, "description"?, "icon"? }` → Community |
+| `PATCH /communities/{id}` | S, `MANAGE_COMMUNITY` | `{ "name"?, "description"?, "icon"?, "banner"? }` → Community |
 | `DELETE /communities/{id}` | S, owner | → 204. Deletes everything. |
 | `POST /communities/{id}/owner` | S, owner | `{ "fid": FID }` → Community |
 
@@ -2140,7 +2280,7 @@ become the owner.
 | `PATCH /communities/{id}/members/{fid}` | S, see notes | `{ "nick"?: string?, "roles"?: ULID[] }` → Member. `nick` needs `CHANGE_NICKNAME` (self) or `MANAGE_NICKNAMES`; `roles` needs `MANAGE_ROLES` and hierarchy. |
 | `DELETE /communities/{id}/members/{fid}` | S, `KICK_MEMBERS` | `?reason=` (v0.2, for the audit log) → 204 (kick) |
 | `DELETE /communities/{id}/members/@me` | S, member (not owner) | → 204 (leave) |
-| `PUT /communities/{id}/members/@me/persona` | S, member | PersonaCert (§2.6) → Member. The host checks `fid` is the caller, `scope` is `chat:<id>`, `issued_at` is within 5 minutes of now, and the signature against the certificate named in the statement (like an envelope signature, §4.8.1): `SIGNATURE_INVALID`, `CERT_UNVERIFIABLE`, `VALIDATION_FAILED`. Emits `member.update`. |
+| `PUT /communities/{id}/members/@me/persona` | S, member | PersonaCert (§2.6) → Member. The host checks `fid` is the caller, `scope` is `chat:<id>`, `issued_at` is at most 5 minutes in the future, `expires_at` is in the future and at most 30 days after `issued_at` (§2.11.4), and the signature against the certificate named in the statement (like an envelope signature, §4.8.1): `SIGNATURE_INVALID`, `CERT_UNVERIFIABLE`, `VALIDATION_FAILED`. Emits `member.update`. |
 | `DELETE /communities/{id}/members/@me/persona` | S, member | → Member with `persona: null` |
 | `PUT /communities/{id}/members/{fid}/timeout` | S, `KICK_MEMBERS` + hierarchy | (v0.2) `{ "until": ts, "reason"?: string }` (at most 28 days from now) → `{ "community_id", "fid", "until" }`. Emits `member.timeout`. |
 | `DELETE /communities/{id}/members/{fid}/timeout` | S, `KICK_MEMBERS` + hierarchy | (v0.2) → 204. |
@@ -2154,7 +2294,7 @@ become the owner.
 | Method, path | Auth | Request → Response |
 |---|---|---|
 | `POST /communities/{id}/channels` | S, `MANAGE_CHANNELS` | `{ "type", "name", "topic"?, "parent_id"?, "overwrites"?, "inherit_overwrites"?, "slowmode_seconds"? }` → Channel |
-| `PATCH /channels/{cid}` | S, `MANAGE_CHANNELS` (overwrites also `MANAGE_ROLES`) | any of `name`, `topic`, `parent_id`, `overwrites`, `inherit_overwrites`, (v0.2) `slowmode_seconds` (0–21600, §2.12) → Channel |
+| `PATCH /channels/{cid}` | S, `MANAGE_CHANNELS` (overwrites also `MANAGE_ROLES`) | any of `name`, `topic`, `parent_id`, `overwrites`, `inherit_overwrites`, (v0.2) `slowmode_seconds` (0–21600, §2.13) → Channel |
 | `DELETE /channels/{cid}` | S, `MANAGE_CHANNELS` | → 204. Deleting a category moves its children to `parent_id: null`. |
 | `PUT /communities/{id}/channels/positions` | S, `MANAGE_CHANNELS` | `[ { "id", "position", "parent_id"? } ]` → `{ "items": [Channel] }` |
 | `GET /communities/{id}/roles` | S, member | → `{ "items": [Role] }` |
@@ -2175,6 +2315,8 @@ in the same transaction and then emits events.
 | `PATCH /dms/{cid}` | S, `group_dm` owner | `{ "name"?, "icon"? }` → Channel |
 | `PUT /dms/{cid}/recipients/{fid}` | S, `group_dm` participant | → Channel. Adds a participant. |
 | `DELETE /dms/{cid}/recipients/{fid}` | S, owner, or self | → 204. Self = leave. A `dm` cannot be left, only hidden client-side. |
+| `PUT /dms/{cid}/recipients/@me/persona` | S, participant | PersonaCert with scope `dm:<cid>` (§2.11.5) → Channel. Same checks as §5.4. Emits `dm.update`. |
+| `DELETE /dms/{cid}/recipients/@me/persona` | S, participant | → Channel without the caller's persona |
 
 `POST /dms` is limited to the caller's own provider, so a DM is always hosted by its creator's
 provider (§3.1). The host rejects a second `dm` between the same two actors on the same host
@@ -2264,9 +2406,9 @@ Request: the envelope without `id`, `created_at` (§2.9.1), with `kind: "message
 4. Checks every `attachment_ids` entry is an upload by the same actor for this channel, not yet
    attached.
 4a. (v0.2) For `kind: "message"` in a community channel, and only for a new envelope (not a
-   retry): refuses a timed-out member (`MEMBER_TIMED_OUT`, §2.13; also for edits and
-   reactions), applies the channel's slow mode (`SLOWMODE`, §2.12) and the host auto-moderation
-   rules (`AUTOMOD_BLOCKED`, §2.14a), in that order.
+   retry): refuses a timed-out member (`MEMBER_TIMED_OUT`, §2.14; also for edits and
+   reactions), applies the channel's slow mode (`SLOWMODE`, §2.13) and the host auto-moderation
+   rules (`AUTOMOD_BLOCKED`, §2.15a), in that order.
 5. Stores `mention_hints` unchanged (they are signed), but ignores `everyone` and
    non-mentionable roles in them when counting mentions (§2.10) if the author lacks
    `MENTION_EVERYONE`.
@@ -2331,7 +2473,7 @@ ReportRequest:
 ```
 
 `reason` is one of `spam`, `harassment`, `illegal`, `self_harm`, `other`. (v0.2) A request may
-carry `"automod_rule": string?`, the name of the content rule (§2.14b) whose match the client
+carry `"automod_rule": string?`, the name of the content rule (§2.15b) whose match the client
 reports; the host keeps one open report per reported message with `automod_rule` set and answers
 a further one with `200` and the existing report. `evidence[0]` is the
 reported message; up to 5 more are context (§4.11). Report adds `id`, `community_id` (or
@@ -2342,13 +2484,13 @@ reported message; up to 5 more are context (§4.11). Report adds `id`, `communit
 | Method, path | Auth | Request → Response |
 |---|---|---|
 | `GET /communities/{id}/audit-log` | S, `VIEW_AUDIT_LOG` | `?before=<id>&limit&actor=<FID>&action=<name>&target_id=<id>` → `{ "items": [AuditEntry], "next": string? }` newest first; `before` is the cursor (the `next` of the previous page), `limit` 1–100 (default 50). `action` is an exact name, or a prefix ending in `.` such as `member.`. |
-| `GET /communities/{id}/automod` | S, `MANAGE_COMMUNITY` or `MODERATE_REPORTS` | → `{ "host_rules": HostRules }` (§2.14a); the default is `{ "enabled": false }` |
+| `GET /communities/{id}/automod` | S, `MANAGE_COMMUNITY` or `MODERATE_REPORTS` | → `{ "host_rules": HostRules }` (§2.15a); the default is `{ "enabled": false }` |
 | `PUT /communities/{id}/automod` | S, `MANAGE_COMMUNITY` | `{ "host_rules": HostRules, "reason"?: string }` → same. Validation: `mention_limit.max` 1–1000; `rate.messages` 1–100 and `rate.seconds` 1–3600; `attachments.max_count` 0–10; `new_member.seconds` 1–2592000; `timeout_seconds` 60–2419200; `actions` from `block`, `alert`, `timeout`. The change is recorded as `automod.update`. |
-| `GET /channels/{cid}/automod-rules` | S, `VIEW_CHANNEL` | → `{ "envelope": Envelope? , "updated_at": ts? }` the stored encrypted content rules (§2.14b) of the channel, or `{ "envelope": null }` |
+| `GET /channels/{cid}/automod-rules` | S, `VIEW_CHANNEL` | → `{ "envelope": Envelope? , "updated_at": ts? }` the stored encrypted content rules (§2.15b) of the channel, or `{ "envelope": null }` |
 | `PUT /channels/{cid}/automod-rules` | S, `MANAGE_COMMUNITY` | an envelope (§2.9.1, `kind: "message"`, no `id` or `created_at`) whose encrypted body is `{ "automod_rules": <document> }` → `{ "envelope", "updated_at" }`. The host checks it like a message (§5.9.2 steps 1–3) but stores it in place of the previous one and keeps it out of the message list. Emits `automod.rules_update`. Counts as `automod.update` (`client_rules`) in the audit log. `DELETE /channels/{cid}/automod-rules` (same permission) removes it. |
 
-An entry of the log is the object of §2.11. The log endpoint never returns more than the
-retention limit (§2.11).
+An entry of the log is the object of §2.12. The log endpoint never returns more than the
+retention limit (§2.12).
 
 ### 5.10 MLS delivery service
 
@@ -2585,7 +2727,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 | `member.add` | members | Member |
 | `member.update` | members | Member |
 | `member.remove` | members | `{ "community_id", "fid" }` |
-| `member.timeout` | members | `{ "community_id", "fid", "until": ts? }` (v0.2, §2.13); `until` absent: cleared |
+| `member.timeout` | members | `{ "community_id", "fid", "until": ts? }` (v0.2, §2.14); `until` absent: cleared |
 
 #### 6.3.3 Messages
 
@@ -2644,9 +2786,9 @@ the server's account and is shown as such.
 |---|---|---|
 | `report.create` | devices of members with `MODERATE_REPORTS` | Report |
 | `report.update` | same | Report |
-| `audit.create` | devices of members with `VIEW_AUDIT_LOG` | AuditEntry (§2.11, v0.2) |
-| `automod.alert` | devices of members with `MODERATE_REPORTS` | `{ "community_id", "channel_id", "fid", "rule", "actions" }`: a host rule matched (§2.14a, v0.2) |
-| `automod.rules_update` | viewers of the channel | `{ "channel_id", "envelope": Envelope? }` the new encrypted content rules (§2.14b, v0.2) |
+| `audit.create` | devices of members with `VIEW_AUDIT_LOG` | AuditEntry (§2.12, v0.2) |
+| `automod.alert` | devices of members with `MODERATE_REPORTS` | `{ "community_id", "channel_id", "fid", "rule", "actions" }`: a host rule matched (§2.15a, v0.2) |
+| `automod.rules_update` | viewers of the channel | `{ "channel_id", "envelope": Envelope? }` the new encrypted content rules (§2.15b, v0.2) |
 
 ### 6.4 Ordering and delivery
 
@@ -2716,6 +2858,8 @@ configurable ones marked (c).
 | Member timeout | at most 28 days |
 | Audit log retention | 90 days (c), at least 7 |
 | Content rules per channel | 50 rules, 100 patterns each, 200 characters per pattern |
+| Profile `bio` (v0.2) | 256 characters |
+| Persona certificate lifetime (v0.2) | 30 days at most (clients use 14) |
 
 ## 8. Migration (core §12)
 
@@ -2821,13 +2965,15 @@ it may need manual setup by an admin or a user.
 - Typing, presence (with `focus`), read state.
 - Visible read receipts with the one-way opt-out (v0.2, §2.10.1).
 - Profiles (display name, avatar).
+- (v0.2) Profile bio and banner, community banner, profile pages, persona profiles, persona
+  expiry, personas in DMs (§2.11).
 - E2EE per §4 in full: credentials, key packages with last resort, scope groups, DM groups,
   personal group, leases and reconciliation, external joins and resync, periodic update,
   history keys with requests and shares, keeper flag on devices, device sync.
 - Vault with PRF wrappers where the platform supports PRF; device sync otherwise.
 - Verification states and the pending states of §4.10.
 - Reports with verifiable evidence; moderator list and resolve.
-- (v0.2) Audit log (§2.11), slow mode (§2.12), member timeouts (§2.13) and auto-moderation (§2.14): host rules and encrypted content rules, with the clients' enforcement.
+- (v0.2) Audit log (§2.12), slow mode (§2.13), member timeouts (§2.14) and auto-moderation (§2.15): host rules and encrypted content rules, with the clients' enforcement.
 - Gateway per §6, including resume behaviour.
 - Limits of §7, enforced by the server.
 - Federation: members, DMs and invites across servers with FSATs (requires milestone M5; before
@@ -2844,10 +2990,10 @@ community is the creator's home server.
 | Announcement channels and following | channel type `announcement` | later |
 | Threads, forums | | later |
 | Pins, custom emoji, stickers | custom emoji body shape | later |
-| Audit log | bit 17 | specified in v0.2 (§2.11) |
+| Audit log | bit 17 | specified in v0.2 (§2.12) |
 | Rich embeds beyond link previews; recipient-side previews | | not planned (privacy) |
 | Message search | | client-side over decrypted local store; no server search |
-| Slow mode, auto-moderation | | specified in v0.2 (§2.12, §2.14) |
+| Slow mode, auto-moderation | | specified in v0.2 (§2.13, §2.15) |
 | Webhooks, bot slash commands | | later |
 | Push notifications (Web Push, mobile) | | later; payloads carry no content, only "something new on host X" |
 | Moving communities between hosts | | Q8 |
