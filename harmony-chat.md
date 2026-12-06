@@ -895,14 +895,36 @@ could make a certificate with another key for an approved session); members do t
 - *First device.* A device of an actor without a root publishes a `root` statement
   (`via: first_device`).
 - *Another device approves.* An approved device shows "New sign-in on <client_hint> — approve?"
-  for each unapproved session (`device.add`, §6.3.4), with the time and how it signed in. On
-  "Approve", it signs a `device` statement for the key of the session's newest valid ID-Cert
-  (`via: prompt`). Publishing it is a sensitive action (core §6.6).
-- *Implied approval.* A device that lets a new device in itself, by approving a device
-  authorization code (core §6.10) or by making a new-device login link, approves the session
-  that results (`via: device_flow` or `new_device_link`) without the prompt. The provider names
-  the approving session in `device.add` (`sign_in_method`, `approver_session`), and a client
-  MUST do this only within 20 minutes of the user's action and only once per action.
+  for each unapproved session (`device.add`, §6.3.4), with the time and how it signed in. These
+  **labels** (`client_hint`, `sign_in_method`, `approver_session`, `signed_in_at`) come from the
+  provider, which can give a session it made itself the same labels as the user's; they are
+  informational only and MUST NOT approve anything by themselves. An approval is bound to the
+  device the user means by a **comparison code** or a **link proof** (below). On "Approve" the
+  devices compare codes; only when the user confirms that they match does the approving device
+  sign a `device` statement for the key the code was computed over (`via: prompt`, or
+  `device_flow` / `new_device_link` if that is how the session signed in). Publishing it is a
+  sensitive action (core §6.6), except when the provider's own records show that the session
+  signed in by a device flow or new-device link of the caller's session.
+- *Comparison code.* The waiting device picks a random 32-byte nonce `n` and publishes
+  `commitment = SHA-256("harmony-chat.v0 pairing commit" || n)` (`POST /me/approvals/request`,
+  §5.10.7; again after each round). The approving device reads it, resolves the key `K` of the
+  session's newest valid ID-Cert, picks its own nonce `a` and sends it (`POST
+  /me/approvals/verify`, stage `nonce`). The waiting device reveals `n` (stage `reveal`); the
+  approver checks it against the commitment. Both show the code: the first 8 bytes, big-endian,
+  modulo 10^6, as six digits, of `SHA-256("harmony-chat.v0 pairing code" || L(fid) ||
+  L(session_id) || L(K) || L(n) || L(a))`, where `L(x)` is `x` prefixed by its 32-bit
+  big-endian length and `K` is encoded as `subject_key`. Because `n` is committed before `a` is
+  known and `a` is sent before `n` is revealed, nobody in between can choose nonces that make
+  another key show the same code. A waiting device answers at most 3 rounds per run.
+- *Link proof.* A device that makes a new-device link adds a random 32-byte secret `t` to the
+  link's fragment (`#harmony-pair=<b64u t>`); browsers do not send fragments, and servers never
+  store them. The new device is given the link in Harmony (pasted, or opened by the app), opens
+  the link without its fragment, and once signed in publishes `link_proof = HMAC-SHA256(t,
+  "harmony-chat.v0 pairing link" || L(fid) || L(session_id) || L(K))` with its commitment. The
+  device that made the link, within 20 minutes and once, checks the proof against the key `K` of
+  the session's certificate and approves that key without a prompt (`via: new_device_link`). A
+  link opened only in a browser, or a code typed in, carries no secret: the comparison code is
+  used then.
 - *Recovery.* A device with no approved device to ask opens the vault with the recovery code or
   a passkey (§4.9.2) and approves itself with the vault approver key (`via: recovery` or
   `passkey`). This requires an earlier `vault` statement.
@@ -1546,10 +1568,12 @@ Not protected against:
   - *First device and migration.* An actor without a root trusts whichever device publishes
     one first (trust on first use); while a user's devices predate approvals, the server can
     get there first.
-  - *Sign-in labels.* How a session signed in (§6.3.4) comes from the server. An implied
-    approval (§4.2.7) trusts it, within 20 minutes of the user letting a device in, once.
-  - *The prompt.* A user who approves an unknown sign-in approves it; the notice shows what the
-    server says about it.
+  - *Sign-in labels.* How a session signed in (§6.3.4) comes from the server; the labels are
+    informational only. Approvals are bound by the link proof or the comparison code (§4.2.7),
+    which the server cannot forge: a six-digit code holds against one guess in a million per
+    round, and a waiting device answers at most 3 rounds per run.
+  - *The prompt.* A user who approves without comparing the code with the device in their hand
+    (clients show it on both screens) can still approve the wrong device.
   - *The identity provider and step-up.* The sensitive-action confirmation (core §6.6) is done
     by the identity provider, which a malicious server runs.
   - *Hiding devices.* The server can withhold statements or `device.add`; that keeps devices out
@@ -1891,7 +1915,7 @@ a device whose count drops below 20. Claims are rate-limited per caller (§7).
 
 | Method, path | Auth | Request → Response |
 |---|---|---|
-| `GET /mls/devices/{fid}` | S | → `{ "items": [ { "session_id", "client_hint", "keeper": bool, "approved": bool } ] }` active devices of a local actor |
+| `GET /mls/devices/{fid}` | S | → `{ "items": [ { "session_id", "client_hint", "keeper": bool, "approved": bool } ] }` active devices of a local actor; an unapproved one also has `sign_in_method`, `approver_session`, `signed_in_at`, `commitment` and `link_proof` (§4.2.7) |
 | `PATCH /me/devices/{session_id}` | Own | `{ "keeper"?: bool, "client_hint"?: string }` → device |
 
 #### 5.10.3 Groups (host or provider)
@@ -1980,13 +2004,17 @@ through core §9.7 status checks (§3.2), so a missed retire call only delays re
 |---|---|---|
 | `GET /approvals/{fid}` | none | → `{ "items": [ApprovalStatement] }` the statements of a local actor, oldest first; `NOT_FOUND` for other actors |
 | `POST /me/approvals` | Own | `{ "statements": [ApprovalStatement], "reset"?: bool }` → `{ "approved": [session_id], "root": b64u }` |
+| `POST /me/approvals/request` | Own | `{ "commitment": b64u, "link_proof"?: b64u }` → `{}`; stored on the caller's device, emits `device.request` |
+| `POST /me/approvals/verify` | Own | `{ "session_id", "stage": "nonce" \| "reveal", "value": b64u }` → `{}`; emits `device.verify` to the actor's devices |
 
 `GET` needs no authentication: members on any server verify the statements themselves
 (§4.2.7). On `POST` the provider MUST check that every statement is for the caller's actor
 (`VALIDATION_FAILED`) and that, evaluated together with the stored ones, each takes effect
 (`SIGNATURE_INVALID` otherwise). A `root` when the actor has one needs `reset: true`
-(`ALREADY_EXISTS` otherwise). A `device` statement with `via: prompt` and any `reset` are
-sensitive actions (core §6.6). The provider then sets the devices' approval, emits
+(`ALREADY_EXISTS` otherwise). A `device` statement with `via` `prompt`, `device_flow` or
+`new_device_link` is a sensitive action (core §6.6) unless the provider's records show that the
+session signed in that way, let in by the caller's session; any `reset` is one too. The
+provider relays `request` and `verify` values without interpreting them (§4.2.7). The provider then sets the devices' approval, emits
 `device.approved` (and `device.reset` for a new root, §6.3.4), and reconciles the actor's
 groups. At most 50 statements per request; rate-limited per actor (§7).
 
@@ -2126,9 +2154,11 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 | `inbox.item` (provider) | the actor's devices | inbox item (§5.13) |
 | `spaces.update` (provider) | the actor's devices | `{ "items": [Space] }` |
 | `profile.update` (provider) | the actor's devices | Profile (§2.8) |
-| `device.add` (provider) | the actor's devices | `{ "session_id", "client_hint", "sign_in_method", "approver_session", "signed_in_at", "approved" }` |
+| `device.add` (provider) | the actor's devices | `{ "session_id", "client_hint", "sign_in_method", "approver_session", "signed_in_at", "approved", "commitment", "link_proof" }` (labels informational, §4.2.7) |
 | `device.remove` (provider) | the actor's devices | `{ "session_id", "client_hint" }` |
 | `device.approved` (provider) | the actor's devices | `{ "session_id" }` (§4.2.7) |
+| `device.request` (provider) | the actor's devices | `{ "session_id", "commitment", "link_proof" }` a waiting device offers itself (§4.2.7) |
+| `device.verify` (provider) | the actor's devices | `{ "from", "session_id", "stage", "value" }` a step of a comparison code; for `session_id` (§4.2.7) |
 | `device.reset` (provider) | the actor's devices | `{ "session_id" }` of the new root (§4.2.7) |
 
 `sign_in_method` is `browser` (at the identity provider), `device_flow` (core §6.10, approved by
