@@ -1160,7 +1160,7 @@ purpose, the **DM request key**, which nobody but the recipient's approved devic
 - **Sharing.** The private key is shared by the actor's own devices, never with the provider. A
   device that has none and cannot find a published statement signed by itself or by a device
   that shares it generates one and publishes it. It goes to the actor's other devices in the
-  personal group (§4.3.7) in `device_sync` part 0 (`request_key`: `{ "key_id", "private": b64u }`,
+  personal group (§4.3.7) in `device_sync` part 0 (`request_key`: `{ "key_id", "public": b64u, "private": b64u }`,
   §4.6.5) and in a `request_key` application message to the personal group whenever it changes.
   A receiver MUST check that the sender is a device of its own actor.
 - **Rotation.** Whenever a device of the actor is retired (§5.10.6) or approvals are reset
@@ -1428,7 +1428,7 @@ channel is opened).
 Sent in parts of at most 1000 keys, `vault` only in part 0. Receivers MUST check the sender's
 credential FID equals their own.
 
-(v0.2) Part 0 may also carry `"request_key": { "key_id": "01JE...", "private": "<b64u>" }`, the
+(v0.2) Part 0 may also carry `"request_key": { "key_id": "01JE...", "public": "<b64u>", "private": "<b64u>" }`, the
 DM request key (§4.3.8). The same object in an application message `{ "type": "request_key",
 "request_key": {...} }` to the personal group distributes a new or rotated key; receivers check
 the sender is a device of their own actor, as for `device_sync`.
