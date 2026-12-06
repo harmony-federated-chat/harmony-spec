@@ -630,8 +630,9 @@ The certificate statement of §2.6 changes as follows:
   least hourly, for every presented persona whose certificate has less than half of its
   lifetime left (with a new `issued_at`, `expires_at`, and the persona's current profile).
 - Verification, by clients and hosts alike: signature with the key of the ID-Cert named by
-  `session_id` and `cert_serial`; that ID-Cert chains to the actor's home server and is not
-  revoked (core §9.5); `fid` is the member's; `scope` is the one the certificate was found in;
+  `session_id` and `cert_serial`; that ID-Cert chains to the actor's home server, was valid at
+  `issued_at`, and the session was not revoked before `issued_at` (core §9.5, so a session
+  certificate renewed or expired since does not hide a valid persona certificate); `fid` is the member's; `scope` is the one the certificate was found in;
   `issued_at` is not more than 5 minutes in the future; `expires_at` is in the future.
 
 #### 2.11.5 Personas in DMs
