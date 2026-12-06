@@ -1,0 +1,48 @@
+<!-- SPDX-FileCopyrightText: 2026 Harmony contributors -->
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+Part of the [harmony-chat specification](../harmony-chat.md).
+
+## 7. Limits
+
+Servers MAY raise limits; they MUST NOT lower them below these defaults, except for the
+configurable ones marked (c).
+
+| Item | Default |
+|---|---|
+| Message `text` | 4000 characters |
+| Encrypted plaintext of an envelope | 64 KiB before padding |
+| Envelope request body | 128 KiB |
+| Attachments per message | 10 |
+| Attachment size (ciphertext) | 25 MiB (c) |
+| Embeds per message | 5 |
+| Reactions per message | 20 distinct tags |
+| Community name, channel name, role name | 100 characters |
+| Channels and categories per community | 500 |
+| Roles per community | 250 |
+| Members per community | 10 000 in v0.1 (c); see Q11 |
+| Communities per actor per host | 200 |
+| Group DM participants | 10 (including the creator) |
+| Invites per community | 1000 active |
+| Unused key packages per device | 100 (provider keeps), refill below 20 |
+| Key package claims | 60 per minute per claiming session, 20 per minute per target actor and claimer |
+| Adds / removes per commit | 50 / 100 |
+| Commit body (commit + GroupInfo + Welcome) | 32 MiB |
+| History request entries | 1000 per request, 10 requests per minute per device |
+| Keys per `history_share` / `device_sync` message | 1000 |
+| Targeted application messages per sender per epoch | 500 |
+| Vault records | 50 per request, 100 000 total per actor |
+| Message sends | 5 per 5 seconds per actor per channel; 50 per 10 seconds per actor per host |
+| Typing | 1 per 5 seconds per actor per channel |
+| Read receipts (v0.2) | `read.update` 1 per 2 seconds per actor per community channel; `read-positions` pages of 100 |
+| Reactions | 10 per 5 seconds per actor |
+| Inbox items | 20 per hour per sender per recipient |
+| DM requests (v0.2) | 30 per hour per sender actor (c), 300 per hour per sending server other than the provider (c), 500 pending items per recipient (c); one message into a channel whose participants are all pending; first message 2000 characters, sealed request 16 KiB |
+| Upload slot validity | 1 hour; unattached uploads deleted after 24 hours |
+| Public images | 2 MiB |
+| Slow mode | 0–21600 seconds |
+| Member timeout | at most 28 days |
+| Audit log retention | 90 days (c), at least 7 |
+| Content rules per channel | 50 rules, 100 patterns each, 200 characters per pattern |
+| Profile `bio` (v0.2) | 256 characters |
+| Persona certificate lifetime (v0.2) | 30 days at most (clients use 14) |
