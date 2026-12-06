@@ -1,0 +1,80 @@
+<!-- SPDX-FileCopyrightText: 2026 Harmony contributors -->
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+Part of the [harmony-chat specification](../../harmony-chat.md).
+
+### 4.13 Threat model
+
+Protected against:
+
+- **A passive host or a breach of its storage.** The host and anyone with its database see
+  metadata (§3.4) but no content, attachments or reaction emoji, past or future.
+- **Outsiders and network attackers.** TLS plus E2EE; tokens are per session.
+- **Removed members.** After the removal commit they cannot derive new keys, and the host stops
+  serving them content immediately (before the commit).
+- **Forgery by members or the host.** Content carries the author's polyproto signature; MLS
+  authenticates handshake and key-share messages; credentials are bound to ID-Certs.
+- **Tampering with reports.** Reports verify against the author's signature.
+- **A foreign server impersonating a member.** It cannot produce an ID-Cert for an actor of
+  another home server (core §4.1).
+
+Not protected against:
+
+- **An actively malicious host adding members.** The host is authoritative for community
+  membership, roles and permissions. It can add an actor it controls (e.g. an account on its own
+  domain) to a community, and member clients will add that actor's devices. Such a member is
+  visible in the member list and the "joined" notice, and it receives only history keys that
+  online devices share with it. E2EE in communities therefore protects mainly against passive
+  hosts and breaches, and against hosts that are unwilling to be caught.
+- **A malicious home server against its own users, partly.** It can issue a session for one
+  of its users (forge a session) but not an approval (§4.2.7): the session gets no keys until
+  one of the user's devices approves it, and the user sees the new-sign-in notice on every
+  device (and by email). Remaining trust in the home server and identity provider:
+  - *Reset.* The server's session can make itself a new root (start fresh). Members accept a
+    newer root, so it then gets everything new; the user's devices drop to the waiting screen
+    and contacts see "started fresh". It is detected, not prevented.
+  - *First device and migration.* An actor without a root trusts whichever device publishes
+    one first (trust on first use); while a user's devices predate approvals, the server can
+    get there first.
+  - *Sign-in labels.* How a session signed in (§6.3.4) comes from the server; the labels are
+    informational only. Approvals are bound by the link proof or the comparison code (§4.2.7),
+    which the server cannot forge: a six-digit code holds against one guess in a million per
+    round, and a waiting device answers at most 3 rounds per run.
+  - *The prompt.* A user who approves without comparing the code with the device in their hand
+    (clients show it on both screens) can still approve the wrong device.
+  - *The identity provider and step-up.* The sensitive-action confirmation (core §6.6) is done
+    by the identity provider, which a malicious server runs.
+  - *Hiding devices.* The server can withhold statements or `device.add`; that keeps devices out
+    (denial of service) but cannot add one.
+  - *Metadata.* The server sees the statements: which sessions approved which.
+- **What the provider and host learn from a DM request (v0.2).**
+  - *Recipient's provider.* The item names the sender, the host and the channel, and carries the
+    sealed first message. It cannot open it (the private key is shared only among the
+    recipient's devices, §4.3.8). It learns whether the recipient accepted, ignored, blocked or
+    reported the request, because those are calls to it, as it learns every block (§5.6).
+  - *Sender's host (the sender's provider).* It learns the request exists. It does not learn
+    that it was delivered, read, ignored or blocked: the recipient's client does not contact it
+    for a request. It learns that the recipient accepted when the recipient calls `POST
+    /dms/{cid}/accept`, and sees the recipient's devices only then, when the group adds them.
+  - *The sender* never learns more than the host does, and sees "waiting for an answer".
+  - *Device list.* A request claims no key package and requests no device list. The public
+    request key's statement names one approved session and the ID-Cert serial of the signer, and
+    the actor's approval statements are public anyway (§5.10.7).
+  - *A forged request.* Anyone can seal to a request key, so the payload is signed by a device
+    ID-Cert and shown as unverified until accept. A sender can still lie about its display name
+    (checked against the profile only after accept). A sender that is a foreign server's
+    account can send at most the rate limits of §7 per server.
+  - *Skip rules.* A remote server cannot skip the request by claiming consent: only state the
+    recipient's provider holds counts. A provider that wants to expose its users to every
+    request can set `dm_from: anyone` itself; that is the recipient's setting, not the server's.
+  - *Compromised request key.* Whoever holds it reads the unaccepted requests sealed to that key;
+    rotation (§4.3.8) limits this to requests before the rotation.
+- **Members.** Any member who can read a channel can copy its content. In public communities,
+  anyone who may join can read the history (with `READ_MESSAGE_HISTORY`).
+- **`READ_MESSAGE_HISTORY` between members of one scope.** Enforced by the host's routing, not
+  cryptography (§4.6.3).
+- **Metadata.** Who talks where and when, sizes, membership, names of communities and channels.
+- **Compromised devices.** A compromised device reads everything its actor can read, until it
+  is revoked and removed. Post-compromise security applies to new epochs after it is removed.
+- **Lost history.** If all of an actor's devices are lost and the vault cannot be unlocked,
+  their old history is gone unless other members share it again.

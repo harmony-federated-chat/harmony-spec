@@ -1,0 +1,128 @@
+<!-- SPDX-FileCopyrightText: 2026 Harmony contributors -->
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+Part of the [harmony-chat specification](../../harmony-chat.md).
+
+### 5.10 MLS delivery service
+
+#### 5.10.1 Key packages and devices (provider)
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `POST /mls/key-packages` | Own | `{ "key_packages": [b64u], "last_resort": b64u? }` → `{ "count": number }` |
+| `GET /mls/key-packages/count` | Own | → `{ "count": number, "last_resort": bool }` for the calling device |
+| `POST /mls/key-packages/claim` | S | `{ "fid": FID, "session_ids": string[]? }` → `{ "items": [ { "session_id", "key_package": b64u } ] }` |
+
+Key packages are TLS-serialized `MLSMessage`s of type `key_package`, b64u-encoded. The provider
+MUST validate each uploaded key package (signature, ciphersuite, lifetime, credential per
+§4.2.4 with the credential's session equal to the uploading session) and reject the batch with
+`VALIDATION_FAILED` otherwise. Claim returns one key package per active approved (§4.2.7) device
+of `fid` (or the listed ones), deletes non-last-resort packages it returns, and emits `mls.key_packages_low` to
+a device whose count drops below 20. Claims are rate-limited per caller (§7).
+
+#### 5.10.2 Device directory (provider)
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `GET /mls/devices/{fid}` | S | → `{ "items": [ { "session_id", "client_hint", "keeper": bool, "approved": bool } ] }` active devices of a local actor; an unapproved one also has `sign_in_method`, `approver_session`, `signed_in_at`, `commitment` and `link_proof` (§4.2.7) |
+| `PATCH /me/devices/{session_id}` | Own | `{ "keeper"?: bool, "client_hint"?: string }` → device |
+
+#### 5.10.3 Groups (host or provider)
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `GET /mls/groups` | S | `?community_id=` optional → `{ "items": [ { "group": Group, "member": bool } ] }` groups the device is entitled to on this server |
+| `POST /mls/groups` | S | `{ "group_id": b64u, "lease_id": string, "group_info": b64u }` → Group |
+| `GET /mls/groups/{gid}` | S, entitled | → Group |
+| `GET /mls/groups/{gid}/group-info` | S, entitled | → `{ "epoch", "group_info": b64u }` |
+| `POST /mls/groups/{gid}/commits` | S | CommitRequest → `{ "epoch": number }` (the new epoch) |
+| `GET /mls/groups/{gid}/commits` | S, entitled or in `R(g)` | `?after_epoch=N&limit` (≤ 100) → `{ "items": [ { "epoch", "commit": b64u, "sender": { "fid", "session_id" }? } ], "next" }` |
+| `POST /mls/groups/{gid}/stale-leaves` | S, in `R(g)` | `{ "leaf_indices": number[] }` → 202 |
+| `GET /mls/welcomes` | S | → `{ "items": [ { "id", "group_id", "epoch", "welcome": b64u } ] }` for the calling device |
+| `DELETE /mls/welcomes/{id}` | S | → 204 |
+| `POST /mls/groups/{gid}/messages` | S, in `R(g)` | AppMessageRequest → `{ "id": ULID }` |
+| `GET /mls/messages` | S | `?after=<id>` → `{ "items": [AppMessage], "next" }` pending application messages for the device |
+| `DELETE /mls/messages/{id}` | S | → 204 (acknowledge) |
+
+Group:
+
+```json
+{ "group_id": "<b64u>", "kind": "scope", "community_id": "01JE...", "scope_id": "<b64u>",
+  "channel_id": null, "fid": null, "epoch": 17, "archived": false, "created_at": 1764720000000 }
+```
+
+`POST /mls/groups` is accepted only with a lease from `mls.group_needed`; the host checks the
+GroupInfo is epoch 0, has exactly one leaf (the caller's device, valid credential), and carries
+a `harmony_group` extension matching the lease.
+
+CommitRequest:
+
+```json
+{ "epoch": 16, "kind": "reconcile", "lease_id": "01JE...",
+  "commit": "<b64u MLSMessage PublicMessage>", "group_info": "<b64u GroupInfo for the new epoch>",
+  "welcome": "<b64u Welcome>" }
+```
+
+`kind` is `reconcile`, `external_join`, `resync` or `update`. `lease_id` is required for
+`reconcile`. `welcome` is required when the commit adds members, otherwise `null`. Validation
+per §4.4.4.
+
+Welcomes are stored per added device (identified from the key package credentials) until
+deleted or for 30 days. Commits are kept for at least 90 days (archived groups: until all
+devices that were members have processed them or 90 days, whichever is later).
+
+AppMessageRequest:
+
+```json
+{ "epoch": 17, "message": "<b64u MLSMessage PrivateMessage>",
+  "recipients": [ { "fid": "bob@other.example", "session_id": "d4e5" } ],
+  "history_request_id": "01JE...",
+  "fulfills": [ { "channel_id": "01JE...", "group_id": "<b64u>", "epoch": 12 } ] }
+```
+
+`recipients` MUST be a non-empty list of devices in `R(g)`; v0.1 has no broadcast application
+messages. `history_request_id` and `fulfills` are set only for `history_share`. AppMessage as
+delivered: `{ "id", "group_id", "epoch", "sender": { "fid", "session_id" }, "message": b64u }`.
+Pending application messages are kept until acknowledged or 30 days.
+
+#### 5.10.4 History requests (host)
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `POST /history/requests` | S | `{ "channel_id": ULID, "entries": [ { "group_id", "epoch" } ] }` (≤ 1000) → `202 { "request_id", "accepted": [...], "denied": [...] }` |
+| `GET /history/requests/{id}` | S, requester | → `{ "request_id", "pending": [...], "fulfilled": [...], "expires_at": ts }` |
+
+#### 5.10.5 Personal group (provider)
+
+The personal group uses the group routes on the provider with `kind: "personal"`. Only the
+actor's own devices are entitled.
+
+#### 5.10.6 Retiring devices (host and provider)
+
+`POST /me/devices/{session_id}/retire` (S, same actor; on a host or the provider) → 204.
+
+Any session of an actor may retire any session of the same actor. Clients call this on every
+host in their space list and on the provider when a session ends (logout, or revoked from
+another device via "That wasn't me" or the session list). The server removes the device from
+every `D(g)` at once and invalidates its FSAT. Hosts also learn of revocations on their own
+through core §9.7 status checks (§3.2), so a missed retire call only delays removal.
+
+#### 5.10.7 Device approvals (provider)
+
+| Method, path | Auth | Request → Response |
+|---|---|---|
+| `GET /approvals/{fid}` | none | → `{ "items": [ApprovalStatement] }` the statements of a local actor, oldest first; `NOT_FOUND` for other actors |
+| `POST /me/approvals` | Own | `{ "statements": [ApprovalStatement], "reset"?: bool }` → `{ "approved": [session_id], "root": b64u }` |
+| `POST /me/approvals/request` | Own | `{ "commitment": b64u, "link_proof"?: b64u }` → `{}`; stored on the caller's device, emits `device.request` |
+| `POST /me/approvals/verify` | Own | `{ "session_id", "stage": "nonce" \| "reveal", "value": b64u }` → `{}`; emits `device.verify` to the actor's devices |
+
+`GET` needs no authentication: members on any server verify the statements themselves
+(§4.2.7). On `POST` the provider MUST check that every statement is for the caller's actor
+(`VALIDATION_FAILED`) and that, evaluated together with the stored ones, each takes effect
+(`SIGNATURE_INVALID` otherwise). A `root` when the actor has one needs `reset: true`
+(`ALREADY_EXISTS` otherwise). A `device` statement with `via` `prompt`, `device_flow` or
+`new_device_link` is a sensitive action (core §6.6) unless the provider's records show that the
+session signed in that way, let in by the caller's session; any `reset` is one too. The
+provider relays `request` and `verify` values without interpreting them (§4.2.7). The provider then sets the devices' approval, emits
+`device.approved` (and `device.reset` for a new root, §6.3.4), and reconciles the actor's
+groups. At most 50 statements per request; rate-limited per actor (§7).

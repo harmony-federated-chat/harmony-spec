@@ -1,0 +1,84 @@
+<!-- SPDX-FileCopyrightText: 2026 Harmony contributors -->
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+Part of the [harmony-chat specification](../../harmony-chat.md).
+
+### 2.5 Permissions
+
+#### 2.5.1 Permission bits
+
+Permissions are a 64-bit bitset, encoded as `uint64s`. Bit `n` has value `2^n`.
+
+| Bit | Name | Scope | Meaning |
+|---|---|---|---|
+| 0 | `VIEW_CHANNEL` | channel | See the channel; be a member of its MLS group. |
+| 1 | `SEND_MESSAGES` | channel | Post messages. |
+| 2 | `READ_MESSAGE_HISTORY` | channel | Read messages sent before the member joined the community, and receive history keys for them (§4.6). |
+| 3 | `ADD_REACTIONS` | channel | Add new reaction emoji (reacting with an existing one only needs `VIEW_CHANNEL`). |
+| 4 | `ATTACH_FILES` | channel | Upload attachments. |
+| 5 | `EMBED_LINKS` | channel | Link previews in the member's messages are shown. |
+| 6 | `MENTION_EVERYONE` | channel | `everyone` mentions and mentions of non-mentionable roles notify. |
+| 7 | `MANAGE_MESSAGES` | channel | Delete other members' messages, remove others' reactions. Also bypasses slow mode (§2.13). |
+| 8 | `MANAGE_CHANNELS` | channel | Create, edit, delete and reorder channels and categories. |
+| 9 | `MANAGE_ROLES` | channel | Manage roles (community) and overwrites (channel). |
+| 10 | `CREATE_INVITE` | channel | Create invites. |
+| 11 | `MANAGE_COMMUNITY` | community | Edit name, description and icon; manage and revoke all invites. |
+| 12 | `KICK_MEMBERS` | community | Kick members; (v0.2) time members out (§2.14). |
+| 13 | `BAN_MEMBERS` | community | |
+| 14 | `CHANGE_NICKNAME` | community | Change one's own nickname. |
+| 15 | `MANAGE_NICKNAMES` | community | Change other members' nicknames. |
+| 16 | `MODERATE_REPORTS` | community | Receive and resolve reports (§4.11). |
+| 17 | `VIEW_AUDIT_LOG` | community | (v0.2) Read the audit log (§2.12) and receive `audit.create`. |
+| 18 | `CONNECT` | channel | Reserved for voice. |
+| 19 | `SPEAK` | channel | Reserved for voice. |
+| 20 | `VIDEO` | channel | Reserved for voice (camera and screen share). |
+| 21 | `MUTE_MEMBERS` | channel | Reserved for voice. |
+| 22 | `DEAFEN_MEMBERS` | channel | Reserved for voice. |
+| 23 | `MOVE_MEMBERS` | channel | Reserved for voice. |
+| 24–30 | | | Reserved. |
+| 31 | `ADMINISTRATOR` | community | All permissions in all channels; bypasses overwrites. |
+| 32–63 | | | Reserved. Servers MUST reject bitsets with reserved bits set. |
+
+Default `@everyone` permissions for a new community:
+`VIEW_CHANNEL | SEND_MESSAGES | READ_MESSAGE_HISTORY | ADD_REACTIONS | ATTACH_FILES | EMBED_LINKS | CREATE_INVITE | CHANGE_NICKNAME`
+= `"17471"`.
+
+In DMs and group DMs every participant has bits 0–7 and 10; the `group_dm` owner can also
+rename it and remove participants. No other permissions apply to DMs.
+
+#### 2.5.2 Base permissions
+
+The base permissions of a member are the bitwise OR of the `permissions` of `@everyone` and of
+every role the member has. If the member is the owner, or the base has `ADMINISTRATOR`, the
+member has all permissions everywhere and overwrites are skipped.
+
+#### 2.5.3 Overwrites
+
+```json
+{ "type": "role", "id": "01JE7R4B...", "allow": "1", "deny": "2" }
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `type` | string | `role` or `member`. |
+| `id` | ULID or FID | Role id, or member FID. |
+| `allow` | uint64s | Only channel-scope bits. |
+| `deny` | uint64s | Only channel-scope bits. `allow & deny` MUST be 0. |
+
+The effective overwrite list of a channel is the parent category's `overwrites` if
+`inherit_overwrites` is `true` and `parent_id` is set, otherwise the channel's own `overwrites`.
+
+#### 2.5.4 Resolution
+
+Given base permissions `P` and the effective overwrite list of a channel:
+
+1. If the member has all permissions (§2.5.2), stop.
+2. Apply the `@everyone` role overwrite: `P = (P & ~deny) | allow`.
+3. Collect all role overwrites for roles the member has: `A` = OR of their `allow`, `D` = OR of
+   their `deny`. `P = (P & ~D) | A`.
+4. Apply the member overwrite for the member's FID, if any: `P = (P & ~deny) | allow`.
+5. If `VIEW_CHANNEL` is not in `P`, the member has no channel-scope permissions in the channel.
+6. If `SEND_MESSAGES` is not in `P`, `MENTION_EVERYONE`, `ATTACH_FILES` and `EMBED_LINKS` are
+   also cleared.
+
+Community-scope bits are taken from the base permissions only.
