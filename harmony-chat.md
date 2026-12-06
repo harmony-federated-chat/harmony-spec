@@ -1627,6 +1627,7 @@ Error body for every `4xx`/`5xx`:
 | 409 | `ALREADY_EXISTS` | Object exists and cannot be created twice. |
 | 410 | `INVITE_INVALID` | Invite expired, used up or revoked. |
 | 413 | `PAYLOAD_TOO_LARGE` | |
+| 503 | `CONTINUITY_RESTRICTED` | The session is in continuity mode (core §11): its actor's home server cannot be reached, and its profile does not allow this request (see §9.3). |
 | 422 | `CERT_UNVERIFIABLE` | Author's ID-Cert or its status cannot be established now (not `currentVerified`). Clients retry with backoff. |
 | 429 | `RATE_LIMITED` | |
 | 501 | `UNSUPPORTED` | Feature reserved or deferred (e.g. voice channels). |
@@ -2107,6 +2108,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 |---|---|---|
 | `message.create` | viewers | Envelope |
 | `message.update` | viewers | `{ "channel_id", "message_id", "edit": Envelope }` |
+| `message.verification` | viewers | `{ "channel_id", "message_id", "verification" }`: the host resolved a message it had accepted as `degradedContinuity` (core §11.4); `verification` is `currentVerified` or `revoked`. |
 | `message.delete` | viewers | `{ "channel_id", "id" }` |
 | `reaction.add` | viewers | `{ "channel_id", "message_id", "tag", "fid", "count", "envelope": Envelope }` |
 | `reaction.remove` | viewers | `{ "channel_id", "message_id", "tag", "fid", "count" }` |
@@ -2289,6 +2291,21 @@ These routes follow the core re-signing authorization; the core re-signing grant
 (core API documentation) are used for step 1 of §8.2.
 
 ## 9. Implementation profile v0.1
+
+### 9.3 Continuity (core §11)
+
+Hosts apply the continuity profiles of core §11.2 to sessions of actors whose home server they
+deem unreachable. The operations harmony-chat adds:
+
+- Restricted profile: every `GET` (reading stored data), and the gateway.
+- Availability profile (core §11.2.3): the above, and sending a message
+  (`POST /channels/{id}/messages` with `kind` `message`). The host stores the message with
+  `verification: "degradedContinuity"`, shows it as such to every viewer, and resolves it
+  by core §11.4. Edits, reactions, deletes, invites, joins, moderation and everything else are
+  refused with `CONTINUITY_RESTRICTED`: they are not non-sensitive writes in this sense.
+- Baseline profile: no chat route; baseline sessions do not use chat (core §6.4).
+
+Message objects carry `verification` (`currentVerified` unless degraded or resolved to `revoked`).
 
 The first implementation (tasks X1 and X2) MUST ship everything in this list, and nothing in
 it may need manual setup by an admin or a user.
