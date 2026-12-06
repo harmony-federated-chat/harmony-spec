@@ -526,12 +526,209 @@ fetch preview data for a message. `image` is an AttachmentRef (encrypted like an
 or `null`. `title` ≤ 256, `description` ≤ 1024, `site_name` ≤ 256 characters. Recipients MUST
 NOT show embeds if the author lacks `EMBED_LINKS` in the channel at the time of display.
 
-#### 2.9.6 Text rendering
+#### 2.9.6 Text rendering (v0.2)
 
-Clients MUST escape HTML, MUST NOT load remote images from message text, and MUST render
-links as text plus target (no hidden targets). Spoilers use `||text||`. Unsupported Markdown
-renders as plain text. A precise grammar is deferred to v0.2; v0.1 clients use a CommonMark
-parser with raw HTML disabled and the spoiler extension.
+A message with `format: "markdown"` is rendered from its `text` by the grammar below. It is a
+small, line-oriented subset in the style of Discord and CommonMark, chosen so that every client
+(desktop, web, Android) produces the same document. It is **not** CommonMark: where this section
+and CommonMark differ, this section wins. Texts with any other `format` render as one run of plain
+text.
+
+**Safety (MUST).** Clients escape HTML: there is no HTML in the grammar, so `<b>x</b>` is the
+literal text `<b>x</b>`. Clients MUST NOT load remote images from message text (`![alt](url)` is
+not an image: `!` stays literal and `[alt](url)` is a link). Links are rendered as text plus the
+target (§2.9.6.5), never with a hidden target. Syntax that this section does not define renders as
+plain text.
+
+##### 2.9.6.1 Parsing model
+
+Parsing is total: every input yields a document, there are no errors. The result is an AST of
+blocks and inlines (§2.9.6.6). Parsing is a pure function of the text.
+
+1. *Normalise.* `CRLF` and a lone `CR` become `LF`. U+0000 becomes U+FFFD.
+2. *Limits.* Only the first 16 384 bytes of the text (cut back to a character boundary) are
+   parsed as Markdown, and at most 128 blocks are produced (a paragraph, heading, code block,
+   quote or list each count one; list items do not). Everything not parsed because of a limit
+   becomes one final paragraph holding that remaining source as literal text (`text` and `br`
+   nodes only, no syntax). Container nesting (quotes and list levels together) is at most 4
+   deep, and inline formatting nests at most 8 deep per inline sequence; beyond a limit the
+   marker stays literal text, as described in the rules below. The 4000-character cap of §2.9.2
+   always fits in 16 384 bytes.
+3. *Blocks* (§2.9.6.2) are parsed line by line, then the inline content of paragraphs, headings
+   and list items is parsed (§2.9.6.3).
+
+##### 2.9.6.2 Blocks
+
+The text is split at `LF` into lines. A line is *blank* if it holds only spaces and tabs. At each
+position the first matching rule applies, top to bottom.
+
+1. **Blank line.** Skipped. It ends the paragraph, quote or list in progress.
+2. **Fenced code block.** A line of three or more backticks (N of them), optionally followed by
+   spaces and a *language tag*, then spaces, and nothing else. A language tag is 1 to 32
+   characters from `A-Z a-z 0-9 _ + # . -`; it is kept as written. The block runs until the next
+   line that consists only of N or more backticks and optional trailing spaces or tabs. If no
+   such line exists the opener is not a fence and the line is an ordinary paragraph line. The
+   content is the lines in between joined with `LF` (no trailing `LF`; empty if there are none),
+   literal, without any inline parsing. Fences have no indentation. (``` ```code``` ``` on one
+   line is an inline code span.)
+3. **Heading.** One to three `#`, at least one space or tab, then non-blank text, for example
+   `## Title`. The text (trimmed) is parsed as inlines. `####`, `#tag` and a bare `#` are
+   paragraph text.
+4. **Block quote.** A line starting with `>` (no indentation). A quote is the maximal run of
+   consecutive such lines. From each line the `>` and one following space (if present) are
+   removed, and the lines are parsed again as blocks (so quotes hold paragraphs, lists, code and
+   nested quotes). A line holding only `>` is a blank line inside the quote. At the nesting limit
+   the `>` is paragraph text.
+5. **List.** A line with optional leading spaces or tabs (a tab counts as 4 columns), a marker,
+   one or more spaces or tabs, and non-blank text. The marker is `-`, `*` or `+` (unordered) or 1
+   to 9 digits followed by `.` or `)` (ordered). Consecutive item lines form a list; the list ends
+   at a blank line, a heading, a quote or a fence line.
+   - *Continuation.* A non-blank line directly after an item that starts no other block is part
+     of that item's text, after a line break.
+   - *Nesting.* Let `i` be an item's indent in columns. The lists in progress form a stack
+     from the outermost, each with the indent of its first item. Lists on the stack with an
+     indent greater than `i` are closed, except the outermost one. Then: if `i` is greater than
+     the innermost remaining indent, the item starts a new list nested in the last item of that
+     list (if the nesting limit allows it; otherwise it is a sibling in the innermost list). If
+     not, the item is a sibling in the innermost list. A sibling whose kind (ordered or
+     unordered) differs from the list closes that list and starts a new list at the same level
+     (a marker character change within a kind, `-` to `*`, does not).
+   - An ordered list records the number of its first item as `start`; later numbers are ignored
+     and renderers count on from `start`.
+   - An item's content is inlines (§2.9.6.3), followed by the lists nested in it.
+6. **Paragraph.** The line and all following lines up to the next blank line or the next line
+   that starts a heading, quote, list or valid fence. Each line is trimmed of leading and
+   trailing spaces and tabs and the lines are joined by line breaks, then parsed as inlines.
+
+##### 2.9.6.3 Inlines
+
+An inline sequence is scanned left to right. At each position the first matching rule applies;
+a rule that fails to match makes the character literal text.
+
+1. **Escape.** `\` followed by an ASCII punctuation character yields that character as literal
+   text. `\` before anything else is a literal backslash.
+2. **Code span.** A run of N backticks opens a code span if a later run of exactly N backticks
+   exists in the same inline sequence; the span ends at the nearest such run. Its content is
+   literal (escapes, mentions and formatting do not apply), `LF` becomes a space, and if the
+   content begins and ends with a space and is not only spaces, one space is removed from each
+   end. With no matching run the opening run is literal text.
+3. **Angle tokens.** These forms, exactly, are atoms (they are not parsed further):
+   `<@fid>` (a mention; `fid` is 1 to 256 characters, none of them whitespace, `<`, `>`, and
+   it does not start with `&`), `<@&id>` (role), `<#id>` (channel), `<:name:id>` (custom
+   emoji, reserved, §2.9.2). Here `id` is 1 to 64 characters of `A-Z a-z 0-9` and `name` is 2 to
+   32 characters of `A-Z a-z 0-9 _`. `<url>` with a valid target (§2.9.6.5) is an autolink.
+   Any other `<` is literal text.
+4. **`@everyone`.** The word `@everyone`, when the character before it is not a letter, digit or
+   `_` and the character after it is not a letter, digit or `_`.
+5. **Autolink.** `http://`, `https://` or `harmony://` (scheme in any letter case) at a position
+   whose previous character is not a letter or digit: the target runs up to the next whitespace,
+   control character or `<`, then trailing `.` `,` `;` `:` `!` `?` `'` `"` `*` `_` `~` `|` are
+   removed, and so are trailing `)` or `]` while the target has more of them than the opening
+   `(` or `[`. If the result is a valid target it is a link whose label is the target text;
+   otherwise the text is literal. Autolinks do not apply inside link labels.
+6. **Link.** `[label](target)`: `label` is non-empty text without unescaped `[` or `]`; `target`
+   follows `(` immediately, runs to the matching `)` (balanced parentheses allowed, no
+   whitespace) and must be a valid target (§2.9.6.5). The label is parsed as inlines with links
+   (rules 3 `<url>`, 5, 6) disabled. Anything else is literal text.
+7. **Emphasis markers.** Runs of `*`, `_`, `~` and `|` (a maximal run of one character) — see
+   §2.9.6.4.
+8. A `LF` is a line break (`br`). Any other character is literal text. Adjacent text is merged
+   into one `text` node.
+
+##### 2.9.6.4 Emphasis
+
+| Source | Node |
+|---|---|
+| `*text*`, `_text_` | `em` |
+| `**text**` | `strong` |
+| `__text__` | `underline` |
+| `~~text~~` | `strike` |
+| `\|\|text\|\|` | `spoiler` |
+| `***text***` | `strong` containing `em` |
+| `___text___` | `underline` containing `em` |
+
+A run of `*` or `_` of length 1, 2 or 3 is a marker; a run of `~` or `|` is a marker only when its
+length is exactly 2. Any other run is literal text. A run of length 3 is two tokens: when opening,
+the 2-token first and the 1-token after it (`strong`/`underline` outside, `em` inside); when
+closing, the 1-token first. The *kind* of a token is its character and length: `*` is not
+`_`, `*` and `**` differ.
+
+*Flanking.* Look at the characters just before and after the run in the source (the start and
+end of the inline sequence count as whitespace). A run *can open* if the next character exists
+and is not whitespace; it *can close* if the previous character exists and is not whitespace. For
+`_` runs there is one more rule: it can open only if the previous character is not a letter or
+digit, and can close only if the next character is not a letter or digit (so `snake_case_name` is
+literal).
+
+*Matching.* The tokens of a run are processed in order against a stack of open tokens:
+
+- If the run can close and the stack holds an open token of the same kind, the nearest one is
+  matched: every open token above it on the stack becomes literal text (its marker characters),
+  and the matched token with the content between becomes the node.
+- Otherwise, if the run can open and the stack has fewer than 8 open tokens, the token is
+  pushed.
+- Otherwise the token is literal text.
+
+At the end of the sequence every token still open is literal text. The output contains literal
+marker characters in source order. `**a *b** c*` gives `**a *b**` as `strong("a *b")`, then
+` c*` as literal; no crossing structures are produced.
+
+##### 2.9.6.5 Links and targets
+
+A *valid target* is at most 2048 bytes, starts with `http://`, `https://` or `harmony://` (any
+letter case in the scheme) followed by at least one character, and contains no whitespace,
+control character, `<`, `>`, or bidirectional control (U+200E, U+200F, U+202A to U+202E, U+2066 to
+U+2069). Every other scheme (`javascript:`, `data:`, `mailto:`, relative paths) makes the source
+literal text, so only `http`, `https` and `harmony` targets are ever clickable.
+
+A link node holds its label and the target exactly as written. Clients MUST display the target
+next to the label, for example `label (https://example.org/x)`, unless the label's plain text equals
+the target, and MUST NOT shorten or hide it. Opening a link needs a user action. Clients SHOULD
+warn before opening a target whose host differs from the host shown in the label.
+
+##### 2.9.6.6 AST and plain text
+
+The AST has these nodes (JSON form used by the test vectors; every node has `t`):
+
+- Blocks: `paragraph {c: Inline[]}`, `heading {level: 1..3, c}`, `quote {c: Block[]}`,
+  `code_block {lang: string?, text}`, `list {ordered: bool, start: number, items:
+  {c: Inline[], sub: Block[]}[]}` (`start` is 1 for unordered lists; `sub` holds nested lists).
+- Inlines: `text {v}`, `br`, `em {c}`, `strong {c}`, `underline {c}`, `strike {c}`, `spoiler {c}`,
+  `code {v}`, `link {c, url}`, `mention {fid}`, `role {id}`, `channel {id}`, `emoji {name, id}`,
+  `everyone`.
+
+The *plain text* of a document (reply quotes, edited-message and notification previews, rail and
+DM previews, accessibility labels) is produced with these rules; blocks are separated by one `LF`
+and the result has no trailing `LF`:
+
+| Node | Plain text |
+|---|---|
+| text, code | its text |
+| em, strong, underline, strike | the plain text of the content |
+| spoiler | `▮▮▮` (U+25AE three times, whatever the length of the hidden text) |
+| link | label, then ` (target)`; only the target if label and target are equal |
+| mention | `@` and the display name of `fid`, or `@fid` if unknown |
+| role, channel, emoji | `@role`, `#channel`, `:name:` |
+| everyone | `@everyone` |
+| br | `LF` |
+| heading, paragraph | the plain text of the content |
+| quote | the plain text of the content (no `>`) |
+| code_block | its text |
+| list | one line per item: `• ` (unordered) or `N. ` (ordered, counting from `start`), nested lists indented by two spaces per level |
+
+Previews that must fit one line replace runs of whitespace by one space and truncate.
+
+##### 2.9.6.7 Conformance
+
+`docs/spec/markdown-vectors.json` holds normative test vectors: `{name, input, ast, plain}` (the
+AST as above, `plain` for the plain text with unknown mentions shown as `@fid`). A client passes
+if its parser yields exactly the given AST (after merging adjacent `text` nodes) and plain text
+for every vector. Clients MUST also survive hostile input: parsing must neither fail, nor take
+more than linear time in the input (up to the limits above), nor recurse deeper than the nesting
+limits.
+
+The composer keeps the markers exactly as typed (no hidden WYSIWYG state); the shortcuts
+Ctrl+B, Ctrl+I and Ctrl+E (code) wrap the selection in `**`, `*` and `` ` `` respectively.
 
 ### 2.10 Read state, typing, presence
 
@@ -549,6 +746,65 @@ host from the actor's gateway connections to that host. A client sets `invisible
 see as `offline`.
 
 Typing and presence are plaintext metadata, not encrypted.
+
+#### 2.10.1 Read receipts (v0.2)
+
+A member's read position is stored by the host (above) and, until v0.2, only the member's own devices saw it. Read receipts make it
+visible to the other people in the conversation:
+
+- In a DM or group DM, to the other participants.
+- In a community channel, to the members who can view that channel.
+
+**Position.** `{ "fid": FID, "last_read_id": ULID, "read_at": ts }`: the last message the actor
+marked read, and the time the position last moved forward. A position never moves backwards
+(`PUT /channels/{cid}/read` already keeps the greater id). `read_at` is host time in
+milliseconds.
+
+**Opt-out (one-way).** Every actor has a setting `send_read_receipts` (default `true`) and, for
+each DM, an optional override (`true`, `false` or none; none means "use the setting"). A
+community channel uses the setting only. Opting out only stops the actor's own position being
+shared. The host still stores it, for the actor's own devices (`GET /me/read-states`,
+`read_state.update`), and the actor still receives everyone else's positions. There is no
+reciprocity rule. The host enforces the setting, because the host publishes the positions: it
+MUST NOT include a position of an actor whose effective setting is `false` in any route answer or
+event. Effective setting for a DM: the override if there is one, otherwise the setting; for a
+community channel: the setting.
+
+**Per host.** Each host stores and enforces the settings of the actors on it. A client sends a
+change of the setting to every host it uses (`PUT /me/read-receipts`, §5.8), and again to a host
+it connects to later when the setting is off; the default (no row) is on.
+
+**Message requests.** A DM that is still a message request (DM message requests, v0.2) shares no positions in either
+direction: the host neither publishes nor returns them until the request is accepted. (Hosts
+decide this in one place, `receipts_allowed(dm)`.)
+
+**What others learn.** The host already knows the position (§3.4), so nothing new reaches the
+host. The other members now learn when you last read a channel (`read_at`) and up to which
+message. They learn nothing about which messages you opened between positions, and nothing about
+channels you did not mark read. Members who turned receipts off are invisible in these lists, which
+is also visible to a member as an absence (a client cannot tell "off" from "has not read").
+
+**Events.** `read.update` (§6.3.3), `{ "channel_id", "fid", "last_read_id": ULID?, "read_at": ts? }`.
+`last_read_id: null` retracts the actor's position (the actor opted out, or the DM stopped
+sharing); clients remove it. In DMs the host sends it right away to the devices of every other
+participant. In community channels the host sends it only to devices that focus the community (§6.5),
+never to the actor's own device (those get `read_state.update`), and coalesces per channel and
+actor: at most one `read.update` per channel and actor per 2 seconds, always carrying the latest
+position (the first one goes out at once, later ones within the window are merged and sent when the
+window ends). Clients always load positions on open, so a missed `read.update` only delays an avatar.
+
+**State on open.** `GET /channels/{cid}/read-positions` (§5.8) returns the positions of the
+channel, newest `read_at` first, at most 100 per page (default 50); clients page when the
+conversation is small (DMs: one page) and take the first page for big channels. A client that
+opens a channel loads the page and then applies `read.update` events.
+
+**Display (client guidance).** A client shows a reader's avatar under the message at their
+position, or if that message is gone or not loaded, under the latest loaded message not newer than
+it; the avatar moves down as `read.update` arrives. The viewer's own position is never shown, and
+a reader whose position is their own message is not shown (a message does not need a "seen by"
+marker for its author; the marker appears under the other participants' messages). Avatars under
+one message stack. In community channels a client shows at most 5 and then "+N", with the full list
+(names and read times, from the positions it has) on click. Clients without avatars use initials.
 
 ### 2.11 Audit log (v0.2)
 
@@ -793,6 +1049,8 @@ The host stores ciphertext and metadata only. The host sees:
 | MLS group membership (handshake messages are public, §4.2) | |
 | Reported messages, after a member reports them (§4.11) | |
 | Moderation actions and their reasons (the audit log, §2.11), slow-mode and timeout state, host auto-moderation rules (§2.14a) | The content rules of §2.14b (encrypted with the channel keys) |
+
+Read positions (§2.10.1, v0.2) are shared with the other people in a conversation unless the actor opted out; the host sees them either way.
 
 History rule (host-enforced): a member without `READ_MESSAGE_HISTORY` in a channel MUST NOT be
 served messages, edits, reactions or attachments of that channel created before the member's
@@ -1965,6 +2223,10 @@ to (§4.4.5) and requests history keys (§4.6.4).
 | `GET /me/read-states` | S | → `{ "items": [ReadState] }` for all channels the caller can view on this host |
 | `PUT /channels/{cid}/read` | S, `VIEW_CHANNEL` | `{ "message_id": ULID }` → ReadState |
 | `POST /channels/{cid}/typing` | S, `SEND_MESSAGES` | → 204 |
+| `GET /channels/{cid}/read-positions?limit=&after=` (v0.2) | S, `VIEW_CHANNEL` | → `{ "items": [ { "fid", "last_read_id", "read_at" } ], "next": string? }`, newest `read_at` first, `limit` ≤ 100 (default 50), `next` is an opaque cursor for `after`. Omits actors whose effective setting is off (§2.10.1), and the DM's positions entirely while it is a message request. |
+| `GET /me/read-receipts` (v0.2) | S | → `{ "send": bool, "overrides": { "<dm id>": bool } }` |
+| `PUT /me/read-receipts` (v0.2) | S | `{ "send": bool }` → same as `GET`. The host sends the actor's DM and focused-community peers a retraction (`read.update` with `last_read_id: null`) when it turns off, and the current positions when it turns on. |
+| `PUT /dms/{cid}/read-receipts` (v0.2) | S, DM participant | `{ "send": bool? }` (`null` removes the override) → same as `GET /me/read-receipts` |
 
 ### 5.9 Messages (host)
 
@@ -2337,6 +2599,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 | `reaction.remove` | viewers | `{ "channel_id", "message_id", "tag", "fid", "count" }` |
 | `typing.start` | viewers (focused communities and DMs only, §6.5) | `{ "channel_id", "fid", "until": ts }` |
 | `read_state.update` | the actor's other devices | ReadState |
+| `read.update` (v0.2) | DM: devices of the other participants. Community channel: devices of other viewers that focus the community (§6.5), at most one per channel and actor per 2 s. Never while receipts are off (§2.10.1). | `{ "channel_id", "fid", "last_read_id": ULID?, "read_at": ts? }`; `null` retracts |
 | `mention` | the mentioned actor's devices (also for channels in non-focused communities) | `{ "channel_id", "community_id", "message_id" }` |
 
 #### 6.3.4 DMs, presence, inbox
@@ -2395,7 +2658,7 @@ the server's account and is shown as such.
   epoch `e`.
 - `mls.*`, `history.*`, `message.*`, `reaction.*`, `community.*`, `channel.*`, `role.*`,
   `member.*`, `dm.*`, `report.*`, `audit.*` and `automod.*` events MUST NOT be collapsed or dropped in a `Resumed` replay.
-  `typing.start` MAY be dropped and `presence.update` and `read_state.update` MAY be collapsed to
+  `typing.start` MAY be dropped and `presence.update`, `read_state.update` and `read.update` MAY be collapsed to
   the latest value per key (core §10.5).
 - When a resume is refused (core close code `4010`), the client reconnects, resubscribes and
   rebuilds state: the new `ready`, then for each group `GET /mls/groups/{gid}/commits` from its
@@ -2444,6 +2707,7 @@ configurable ones marked (c).
 | Vault records | 50 per request, 100 000 total per actor |
 | Message sends | 5 per 5 seconds per actor per channel; 50 per 10 seconds per actor per host |
 | Typing | 1 per 5 seconds per actor per channel |
+| Read receipts (v0.2) | `read.update` 1 per 2 seconds per actor per community channel; `read-positions` pages of 100 |
 | Reactions | 10 per 5 seconds per actor |
 | Inbox items | 20 per hour per sender per recipient |
 | Upload slot validity | 1 hour; unattached uploads deleted after 24 hours |
@@ -2555,6 +2819,7 @@ it may need manual setup by an admin or a user.
 - Messages: send, edit, delete, reply, reactions (Unicode emoji), attachments with thumbnails,
   mentions (users, roles, everyone) with mention counts.
 - Typing, presence (with `focus`), read state.
+- Visible read receipts with the one-way opt-out (v0.2, §2.10.1).
 - Profiles (display name, avatar).
 - E2EE per §4 in full: credentials, key packages with last resort, scope groups, DM groups,
   personal group, leases and reconciliation, external joins and resync, periodic update,
