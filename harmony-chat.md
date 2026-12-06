@@ -111,6 +111,7 @@ Provider (per actor)
   "name": "Rust Friends",
   "description": "Talk about Rust",
   "icon": "01JE7R3A1D2E3F4G5H6J7K8M9N",
+  "banner": null,
   "owner": "alice@example.org",
   "member_count": 42,
   "created_at": 1764720000000
@@ -124,11 +125,12 @@ Provider (per actor)
 | `name` | string | 1–100 characters. |
 | `description` | string? | ≤ 1000 characters. |
 | `icon` | ULID? | ID of a public image (§5.12). |
+| `banner` | ULID? | (v0.2) ID of a public image (§5.12), shown above the channel list. Set like `icon`. |
 | `owner` | FID | Exactly one owner. The owner has every permission. |
 | `member_count` | number | |
 | `created_at` | ts | |
 
-Community name, description and icon are visible to the host in plaintext, because invite
+Community name, description, icon and banner are visible to the host in plaintext, because invite
 previews (§5.7) must render before the viewer is a member. See Q5.
 
 When a community is created the host MUST create the `@everyone` role (id equal to the community
@@ -207,6 +209,7 @@ Community channels, categories and DMs share one object type.
 | `recipients` | FID[]? | `dm` and `group_dm` only: all participants, including the caller. |
 | `owner` | FID? | `group_dm` only: the participant who can rename it and remove others. |
 | `icon` | ULID? | `group_dm` only. |
+| `personas` | object? | (v0.2) `dm` and `group_dm` only: FID → PersonaCert of the participants presenting a persona here (§2.11.5). |
 | `created_at` | ts | |
 
 Channel types:
@@ -325,7 +328,8 @@ Community-scope bits are taken from the base permissions only.
 **Personas.** A member may present a persona (core §3.4, §8) instead of the root identity in one
 community. `persona` is a persona certificate: `{ "statement": {...}, "signature": b64u }` where
 the statement is `{ "context": "harmony.persona.v0", "fid", "pid", "session_id", "cert_serial",
-"scope": "chat:<community id>", "profile": { "display_name"?, "bio"?, "avatar"? }, "issued_at" }`
+"scope": "chat:<community id>", "profile": { "display_name"?, "bio"?, "avatar"?, "banner"? }, "issued_at",
+"expires_at" }` (`expires_at` and `banner` are new in v0.2, see §2.11.4)
 and the signature is the hybrid Ed25519 + ML-DSA-87 signature (§4.2.6) of the session key named
 by `session_id` and `cert_serial` over the JCS bytes of the statement. `pid` is never `root`. The
 `scope` binds the certificate to one community, so it cannot be replayed elsewhere, and it carries
@@ -334,7 +338,9 @@ about the member's other personas. Clients MUST verify the certificate (signatur
 ID-Cert of the named session, current status per core §9.5) before showing the persona's name and
 avatar, and show the root identity (nickname or profile) otherwise. The `fid` stays visible in
 the member's details: the root identity cannot be hidden (core §8.1), and moderation, bans and
-roles apply to it. `nick` takes precedence over the persona's display name when set.
+roles apply to it. `nick` takes precedence over the persona's display name when set. (v0.2) A
+certificate past its `expires_at` is not shown and the member appears as the root identity;
+§2.11 has the full rules, including personas in DMs.
 
 Bans: `{ "fid": FID, "reason": string?, "banned_by": FID, "created_at": ts }`. A banned actor
 cannot accept invites and is removed from the community when banned.
@@ -377,11 +383,16 @@ revoking) is as above. A personal invite counts each accepting actor once. The i
 Profile (public, plaintext, stored by the provider):
 
 ```json
-{ "fid": "alice@example.org", "display_name": "Alice", "avatar": "01JE...", "bot": false }
+{ "fid": "alice@example.org", "display_name": "Alice", "avatar": "01JE...", "bot": false,
+  "bio": null, "banner": null }
 ```
 
 `display_name` is 1–32 characters or `null` (clients then show the FID localpart). `avatar` is a
 public image id on the provider (§5.12). `bot` is `true` for automated actors (core §6.9).
+(v0.2) `bio` is plain text of 1–256 characters or `null`, and `banner` a public image id like
+`avatar`; §2.11.1 has the rules. (v0.2) `created_at` (milliseconds, read-only, may be absent) is
+when the provider made the account; it belongs to the root profile only and a client does not show
+it where a persona is presented (it would date the account behind the persona).
 
 Device (provider-side, one per active session that has published key packages):
 
@@ -746,6 +757,194 @@ see as `offline`.
 
 Typing and presence are plaintext metadata, not encrypted.
 
+#### 2.10.1 Read receipts (v0.2)
+
+A member's read position is stored by the host (above) and, until v0.2, only the member's own devices saw it. Read receipts make it
+visible to the other people in the conversation:
+
+- In a DM or group DM, to the other participants.
+- In a community channel, to the members who can view that channel.
+
+**Position.** `{ "fid": FID, "last_read_id": ULID, "read_at": ts }`: the last message the actor
+marked read, and the time the position last moved forward. A position never moves backwards
+(`PUT /channels/{cid}/read` already keeps the greater id). `read_at` is host time in
+milliseconds.
+
+**Opt-out (one-way).** Every actor has a setting `send_read_receipts` (default `true`) and, for
+each DM, an optional override (`true`, `false` or none; none means "use the setting"). A
+community channel uses the setting only. Opting out only stops the actor's own position being
+shared. The host still stores it, for the actor's own devices (`GET /me/read-states`,
+`read_state.update`), and the actor still receives everyone else's positions. There is no
+reciprocity rule. The host enforces the setting, because the host publishes the positions: it
+MUST NOT include a position of an actor whose effective setting is `false` in any route answer or
+event. Effective setting for a DM: the override if there is one, otherwise the setting; for a
+community channel: the setting.
+
+**Per host.** Each host stores and enforces the settings of the actors on it. A client sends a
+change of the setting to every host it uses (`PUT /me/read-receipts`, §5.8), and again to a host
+it connects to later when the setting is off; the default (no row) is on.
+
+**Message requests.** A DM that is still a message request (DM message requests, v0.2) shares no positions in either
+direction: the host neither publishes nor returns them until the request is accepted. (Hosts
+decide this in one place, `receipts_allowed(dm)`.)
+
+**What others learn.** The host already knows the position (§3.4), so nothing new reaches the
+host. The other members now learn when you last read a channel (`read_at`) and up to which
+message. They learn nothing about which messages you opened between positions, and nothing about
+channels you did not mark read. Members who turned receipts off are invisible in these lists, which
+is also visible to a member as an absence (a client cannot tell "off" from "has not read").
+
+**Events.** `read.update` (§6.3.3), `{ "channel_id", "fid", "last_read_id": ULID?, "read_at": ts? }`.
+`last_read_id: null` retracts the actor's position (the actor opted out, or the DM stopped
+sharing); clients remove it. In DMs the host sends it right away to the devices of every other
+participant. In community channels the host sends it only to devices that focus the community (§6.5),
+never to the actor's own device (those get `read_state.update`), and coalesces per channel and
+actor: at most one `read.update` per channel and actor per 2 seconds, always carrying the latest
+position (the first one goes out at once, later ones within the window are merged and sent when the
+window ends). Clients always load positions on open, so a missed `read.update` only delays an avatar.
+
+**State on open.** `GET /channels/{cid}/read-positions` (§5.8) returns the positions of the
+channel, newest `read_at` first, at most 100 per page (default 50); clients page when the
+conversation is small (DMs: one page) and take the first page for big channels. A client that
+opens a channel loads the page and then applies `read.update` events.
+
+**Display (client guidance).** A client shows a reader's avatar under the message at their
+position, or if that message is gone or not loaded, under the latest loaded message not newer than
+it; the avatar moves down as `read.update` arrives. The viewer's own position is never shown, and
+a reader whose position is their own message is not shown (a message does not need a "seen by"
+marker for its author; the marker appears under the other participants' messages). Avatars under
+one message stack. In community channels a client shows at most 5 and then "+N", with the full list
+(names and read times, from the positions it has) on click. Clients without avatars use initials.
+
+### 2.11 Profile pages and personas (v0.2)
+
+#### 2.11.1 Profile fields
+
+A profile (§2.8) has, besides `display_name`, `avatar` and `bot`:
+
+- `bio`: plain text, 1–256 characters, newlines allowed, other control characters not. Clients
+  show it as plain text, never as Markdown or HTML (so it needs no escaping rules beyond
+  those of any text). An empty string clears it, like `null`.
+- `banner`: the ID of a public image of the provider (§5.12), shown as a wide strip above the
+  profile. The same rules as `avatar` apply: the server checks that the image exists
+  (`VALIDATION_FAILED` otherwise) and re-encodes it (§5.12). Clients crop it to a wide strip.
+
+`PATCH /me/profile` takes `bio` and `banner` next to the old fields; an absent field is left
+alone, `null` clears it. The account-name fallback of §2.8 only concerns `display_name`: a missing
+chat `bio` or `banner` stays missing.
+
+#### 2.11.2 The profile page
+
+A client shows an actor's profile page when the user picks the actor's name or picture in a
+message, the member list or a DM. It SHOULD show:
+
+- display name, avatar, banner, bio, and a bot marker for `bot` actors (also next to the name on
+  messages and in member lists);
+- the actor's server, `Fid::host()` of its FID (the visible domain name with its port, core
+  §5.2), because the actor may not be of the viewer's server;
+- presence and custom status where the client has them (§2.10);
+- the mutual communities: the viewer's own communities in which the actor is a member. The
+  viewer's client computes them with `GET /communities/{id}/members/{fid}` on each of its own
+  communities. The actor's home server does not know them, and MUST NOT be asked;
+- in a community: the actor's roles there and `joined_at` (§2.6);
+- if the actor presents a persona there (§2.11.3): the persona's profile, a "Persona" marker, and
+  the root identity, always visible (core §8.1: the root cannot be hidden), as the FID.
+
+The profile of an actor of another server comes from that actor's provider (§3.2: `GET
+/actors/{fid}/profile` on its home server); the viewer's own provider is not involved. A client
+that cannot reach it shows what it has (the persona certificate, the name from the member list)
+and says that the rest is unavailable.
+
+The account creation date is not part of the profile and is not shown: it would tell every
+server and member how old an account is.
+
+#### 2.11.3 Persona profiles
+
+Each persona (core §8.2) has its own full profile: `display_name`, `bio`, `avatar`, `banner`.
+Wherever a persona is presented, its profile is the profile page's content, not the root's: the
+fields come from the persona certificate (§2.6, §2.11.4), so a reader needs nothing from the
+home server and learns nothing about the actor's other personas. A field the persona lacks is
+empty; it is not filled from the root profile (that would link the two). Display name and bio
+follow the root profile's rules, `avatar` and `banner` are public image IDs on the actor's
+provider (§5.12); the provider checks that they exist when the persona is created or changed.
+
+When the user edits a persona, the client signs a new certificate with the new profile for
+every community and DM in which the persona is presented and puts it there (§5.4, §5.6). The
+old certificate stays valid until it expires; hosts keep only the latest.
+
+#### 2.11.4 Persona certificates (v0.2)
+
+The certificate statement of §2.6 changes as follows:
+
+- `profile` carries `display_name`, `bio`, `avatar` and `banner` (every field a persona has).
+- `scope` is `chat:<community id>` or `dm:<channel id>` (§2.11.5).
+- `expires_at` (UTC seconds, required) ends the certificate's validity. The default lifetime a
+  client chooses is 14 days, the longest a host accepts is 30 days after `issued_at`. A client
+  MUST NOT show a persona from a certificate whose `expires_at` is in the past or whose
+  lifetime exceeds 30 days, and shows the root identity instead. A host answers `PUT` with an
+  already expired or over-long certificate with `VALIDATION_FAILED`, and does not return an expired
+  certificate in `Member` (`persona: null`).
+- A client re-issues its personas' certificates before they expire: when it starts and then at
+  least hourly, for every presented persona whose certificate has less than half of its
+  lifetime left (with a new `issued_at`, `expires_at`, and the persona's current profile).
+- Verification, by clients and hosts alike: signature with the key of the ID-Cert named by
+  `session_id` and `cert_serial`; that ID-Cert chains to the actor's home server, was valid at
+  `issued_at`, and the session was not revoked before `issued_at` (core §9.5, so a session
+  certificate renewed or expired since does not hide a valid persona certificate); `fid` is the member's; `scope` is the one the certificate was found in;
+  `issued_at` is not more than 5 minutes in the future; `expires_at` is in the future.
+
+#### 2.11.5 Personas in DMs
+
+A DM (`dm` or `group_dm`) takes part in the same persona mechanism, with the scope
+`dm:<channel id>`. A participant presents the root identity or one persona in each DM it takes
+part in. Its choice binds to that DM only: the certificate cannot be replayed in another DM or
+in a community.
+
+- The DM's host (the creator's provider, §3.1) stores one persona certificate per participant.
+  `PUT /dms/{cid}/recipients/@me/persona` and `DELETE /dms/{cid}/recipients/@me/persona` set and
+  clear it, with the same checks as for communities (§5.4: `fid` is the caller, scope is
+  `dm:<cid>`, `issued_at` and lifetime, signature against the named ID-Cert). The
+  caller may be of any server (the call carries its FSAT, §3.2).
+- The Channel object of a DM has `personas`: an object from FID to PersonaCert for the
+  participants that present one (empty or absent otherwise). Changes arrive as `dm.update`.
+- The other side verifies the certificate itself (§2.11.4): the host's word is not trusted
+  for it. It shows the persona's name and avatar for that participant, in the DM list, the
+  DM header and on messages in that DM, and the root FID stays visible on the profile page. A
+  certificate that does not verify is not shown.
+- Message envelopes are unchanged: they are signed by the session key, as before, so
+  the sender's FID and the verification states of §4.8.3 do not depend on the persona.
+
+#### 2.11.6 Choosing the persona
+
+When an actor has personas, a client asks which identity to use before it joins a community
+(from an invite) or creates one, and before it opens a DM; the choices are the root identity
+and each persona. The choice can be changed later from the community's menu and the DM's
+menu (`PUT`/`DELETE`). A client does not ask an actor without personas.
+
+The choice is carried **with** the request that creates the membership, so that no other member
+ever sees the actor with the root profile first:
+
+- `POST /invites/{code}/accept` takes an optional `{ "persona": <PersonaCert> }` for scope
+  `chat:<community id>` (the ID is in the invite preview). The host checks it before it changes
+  anything: a bad certificate refuses the join, uses up no invite and adds no member. The
+  member is stored with the persona and the first `member.add` carries it.
+- `POST /dms` takes an optional `id` (a ULID the creator picks) and `persona` for scope
+  `dm:<id>`; the creator's persona is on the DM in its first `dm.create`. If the DM exists
+  already the request returns it unchanged, and the client sets the persona with `PUT`.
+- A community's creator is its only member until somebody is invited, so setting the persona
+  right after `POST /communities` exposes nothing. A participant who is invited into a DM
+  chooses after the DM exists; the DM names the participant by FID anyway.
+
+What the persona hides, and what it cannot hide (core §8.1): other members never see the root
+profile (`display_name`, `bio`, `avatar`, `banner`) or the actor's other personas where a
+persona is presented. They do see the actor's `fid`: it is the key of the member in `Member`
+lists and `member.add`, the author of every message and its signature, the `recipients` of a
+DM, and the `fid` of the MLS credential (§4.2.4) every device of the actor presents in the
+group. Roles, bans, moderation and reports apply to that `fid`, which is why it is shown on the
+profile page next to the persona's name. A persona is a separate name and picture, not
+anonymity. A member's `nick` (when set) takes precedence over the persona's display name in
+that community (§2.6).
+
 ## 3. Hosting and federation
 
 ### 3.1 Hosts
@@ -886,6 +1085,10 @@ dropped.
 **Existing DMs.** A server upgraded to v0.2 treats every DM and group DM participant as accepted
 (migration). Clients treat a DM they already have as accepted, whatever an item says.
 
+**Personas.** A DM created as a persona (§2.11.5) carries the persona certificate in the same
+`POST /dms`. The request's `display_name` is then the persona's name, never the root profile's, and
+`GET /dms` shows the certificate in `personas` to the pending participant as it does to others.
+
 **Is this DM a request?** `GET /dms` marks channels where the caller has not accepted yet with
 `request: true`, and lists the participants that have not accepted in `pending_recipients`.
 Any feature that depends on both sides taking part (read receipts, typing, presence) MUST check
@@ -903,6 +1106,8 @@ The host stores ciphertext and metadata only. The host sees:
 | Typing, presence, read state | History keys, MLS epoch secrets, vault contents |
 | MLS group membership (handshake messages are public, §4.2) | |
 | Reported messages, after a member reports them (§4.11) | |
+
+Read positions (§2.10.1, v0.2) are shared with the other people in a conversation unless the actor opted out; the host sees them either way.
 
 History rule (host-enforced): a member without `READ_MESSAGE_HISTORY` in a channel MUST NOT be
 served messages, edits, reactions or attachments of that channel created before the member's
@@ -2028,7 +2233,7 @@ Error body for every `4xx`/`5xx`:
 | Method, path | Auth | Request → Response |
 |---|---|---|
 | `GET /actors/{fid}/profile` | None | → Profile (§2.8). 404 if `fid` is not provided for here. |
-| `PATCH /me/profile` | Own | `{ "display_name"?: string?, "avatar"?: ULID? }` → Profile |
+| `PATCH /me/profile` | Own | `{ "display_name"?: string?, "avatar"?: ULID?, "bio"?: string?, "banner"?: ULID? }` → Profile (`bio` and `banner`: v0.2, §2.11.1) |
 | `GET /me/spaces` | Own | → `{ "items": [Space] }` (no pagination; ≤ 1000) |
 | `PUT /me/spaces/{key}` | Own | Space → Space |
 | `DELETE /me/spaces/{key}` | Own | → 204 |
@@ -2065,7 +2270,7 @@ the list at the top level. Every change to the list is pushed to the actor's dev
 | `POST /communities` | S | `{ "name": string, "icon"?: ULID }` → `{ "community": Community, "channels": Channel[], "roles": Role[] }` (defaults per §2.2) |
 | `GET /communities` | S | → `{ "items": [Community] }` communities the caller is a member of on this host |
 | `GET /communities/{id}` | S, member | → `{ "community", "channels", "roles", "me": Member }`; `channels` only those the caller can view (plus categories containing them) |
-| `PATCH /communities/{id}` | S, `MANAGE_COMMUNITY` | `{ "name"?, "description"?, "icon"? }` → Community |
+| `PATCH /communities/{id}` | S, `MANAGE_COMMUNITY` | `{ "name"?, "description"?, "icon"?, "banner"? }` → Community |
 | `DELETE /communities/{id}` | S, owner | → 204. Deletes everything. |
 | `POST /communities/{id}/owner` | S, owner | `{ "fid": FID }` → Community |
 
@@ -2086,7 +2291,7 @@ become the owner.
 | `PATCH /communities/{id}/members/{fid}` | S, see notes | `{ "nick"?: string?, "roles"?: ULID[] }` → Member. `nick` needs `CHANGE_NICKNAME` (self) or `MANAGE_NICKNAMES`; `roles` needs `MANAGE_ROLES` and hierarchy. |
 | `DELETE /communities/{id}/members/{fid}` | S, `KICK_MEMBERS` | → 204 (kick) |
 | `DELETE /communities/{id}/members/@me` | S, member (not owner) | → 204 (leave) |
-| `PUT /communities/{id}/members/@me/persona` | S, member | PersonaCert (§2.6) → Member. The host checks `fid` is the caller, `scope` is `chat:<id>`, `issued_at` is within 5 minutes of now, and the signature against the certificate named in the statement (like an envelope signature, §4.8.1): `SIGNATURE_INVALID`, `CERT_UNVERIFIABLE`, `VALIDATION_FAILED`. Emits `member.update`. |
+| `PUT /communities/{id}/members/@me/persona` | S, member | PersonaCert (§2.6) → Member. The host checks `fid` is the caller, `scope` is `chat:<id>`, `issued_at` is at most 5 minutes in the future, `expires_at` is in the future and at most 30 days after `issued_at` (§2.11.4), and the signature against the certificate named in the statement (like an envelope signature, §4.8.1): `SIGNATURE_INVALID`, `CERT_UNVERIFIABLE`, `VALIDATION_FAILED`. Emits `member.update`. |
 | `DELETE /communities/{id}/members/@me/persona` | S, member | → Member with `persona: null` |
 | `GET /communities/{id}/bans` | S, `BAN_MEMBERS` | → `{ "items": [Ban], "next" }` |
 | `PUT /communities/{id}/bans/{fid}` | S, `BAN_MEMBERS` | `{ "reason"?: string?, "delete_messages_seconds"?: number }` (0–604800) → Ban |
@@ -2118,6 +2323,8 @@ in the same transaction and then emits events.
 | `PATCH /dms/{cid}` | S, `group_dm` owner | `{ "name"?, "icon"? }` → Channel |
 | `PUT /dms/{cid}/recipients/{fid}` | S, `group_dm` participant | → Channel. Adds a participant. |
 | `DELETE /dms/{cid}/recipients/{fid}` | S, owner, or self | → 204. Self = leave. A `dm` cannot be left, only hidden client-side. |
+| `PUT /dms/{cid}/recipients/@me/persona` | S, participant | PersonaCert with scope `dm:<cid>` (§2.11.5) → Channel. Same checks as §5.4. Emits `dm.update`. |
+| `DELETE /dms/{cid}/recipients/@me/persona` | S, participant | → Channel without the caller's persona |
 
 `POST /dms` is limited to the caller's own provider, so a DM is always hosted by its creator's
 provider (§3.1). The host rejects a second `dm` between the same two actors on the same host
@@ -2184,6 +2391,10 @@ to (§4.4.5) and requests history keys (§4.6.4).
 | `GET /me/read-states` | S | → `{ "items": [ReadState] }` for all channels the caller can view on this host |
 | `PUT /channels/{cid}/read` | S, `VIEW_CHANNEL` | `{ "message_id": ULID }` → ReadState |
 | `POST /channels/{cid}/typing` | S, `SEND_MESSAGES` | → 204 |
+| `GET /channels/{cid}/read-positions?limit=&after=` (v0.2) | S, `VIEW_CHANNEL` | → `{ "items": [ { "fid", "last_read_id", "read_at" } ], "next": string? }`, newest `read_at` first, `limit` ≤ 100 (default 50), `next` is an opaque cursor for `after`. Omits actors whose effective setting is off (§2.10.1), and the DM's positions entirely while it is a message request. |
+| `GET /me/read-receipts` (v0.2) | S | → `{ "send": bool, "overrides": { "<dm id>": bool } }` |
+| `PUT /me/read-receipts` (v0.2) | S | `{ "send": bool }` → same as `GET`. The host sends the actor's DM and focused-community peers a retraction (`read.update` with `last_read_id: null`) when it turns off, and the current positions when it turns on. |
+| `PUT /dms/{cid}/read-receipts` (v0.2) | S, DM participant | `{ "send": bool? }` (`null` removes the override) → same as `GET /me/read-receipts` |
 
 ### 5.9 Messages (host)
 
@@ -2556,6 +2767,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 | `reaction.remove` | viewers | `{ "channel_id", "message_id", "tag", "fid", "count" }` |
 | `typing.start` | viewers (focused communities and DMs only, §6.5) | `{ "channel_id", "fid", "until": ts }` |
 | `read_state.update` | the actor's other devices | ReadState |
+| `read.update` (v0.2) | DM: devices of the other participants. Community channel: devices of other viewers that focus the community (§6.5), at most one per channel and actor per 2 s. Never while receipts are off (§2.10.1). | `{ "channel_id", "fid", "last_read_id": ULID?, "read_at": ts? }`; `null` retracts |
 | `mention` | the mentioned actor's devices (also for channels in non-focused communities) | `{ "channel_id", "community_id", "message_id" }` |
 
 #### 6.3.4 DMs, presence, inbox
@@ -2611,7 +2823,7 @@ the server's account and is shown as such.
   epoch `e`.
 - `mls.*`, `history.*`, `message.*`, `reaction.*`, `community.*`, `channel.*`, `role.*`,
   `member.*`, `dm.*` and `report.*` events MUST NOT be collapsed or dropped in a `Resumed` replay.
-  `typing.start` MAY be dropped and `presence.update` and `read_state.update` MAY be collapsed to
+  `typing.start` MAY be dropped and `presence.update`, `read_state.update` and `read.update` MAY be collapsed to
   the latest value per key (core §10.5).
 - When a resume is refused (core close code `4010`), the client reconnects, resubscribes and
   rebuilds state: the new `ready`, then for each group `GET /mls/groups/{gid}/commits` from its
@@ -2660,11 +2872,14 @@ configurable ones marked (c).
 | Vault records | 50 per request, 100 000 total per actor |
 | Message sends | 5 per 5 seconds per actor per channel; 50 per 10 seconds per actor per host |
 | Typing | 1 per 5 seconds per actor per channel |
+| Read receipts (v0.2) | `read.update` 1 per 2 seconds per actor per community channel; `read-positions` pages of 100 |
 | Reactions | 10 per 5 seconds per actor |
 | Inbox items | 20 per hour per sender per recipient |
 | DM requests (v0.2) | 30 per hour per sender actor (c), 300 per hour per sending server other than the provider (c), 500 pending items per recipient (c); one message into a channel whose participants are all pending; first message 2000 characters, sealed request 16 KiB |
 | Upload slot validity | 1 hour; unattached uploads deleted after 24 hours |
 | Public images | 2 MiB |
+| Profile `bio` (v0.2) | 256 characters |
+| Persona certificate lifetime (v0.2) | 30 days at most (clients use 14) |
 
 ## 8. Migration (core §12)
 
@@ -2769,7 +2984,10 @@ it may need manual setup by an admin or a user.
 - Messages: send, edit, delete, reply, reactions (Unicode emoji), attachments with thumbnails,
   mentions (users, roles, everyone) with mention counts.
 - Typing, presence (with `focus`), read state.
+- Visible read receipts with the one-way opt-out (v0.2, §2.10.1).
 - Profiles (display name, avatar).
+- (v0.2) Profile bio and banner, community banner, profile pages, persona profiles, persona
+  expiry, personas in DMs (§2.11).
 - E2EE per §4 in full: credentials, key packages with last resort, scope groups, DM groups,
   personal group, leases and reconciliation, external joins and resync, periodic update,
   history keys with requests and shares, keeper flag on devices, device sync.
