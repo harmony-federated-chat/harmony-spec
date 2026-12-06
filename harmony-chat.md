@@ -572,6 +572,10 @@ MUST NOT include a position of an actor whose effective setting is `false` in an
 event. Effective setting for a DM: the override if there is one, otherwise the setting; for a
 community channel: the setting.
 
+**Per host.** Each host stores and enforces the settings of the actors on it. A client sends a
+change of the setting to every host it uses (`PUT /me/read-receipts`, §5.8), and again to a host
+it connects to later when the setting is off; the default (no row) is on.
+
 **Message requests.** A DM that is still a message request (DM message requests, v0.2) shares no positions in either
 direction: the host neither publishes nor returns them until the request is accepted. (Hosts
 decide this in one place, `receipts_allowed(dm)`.)
