@@ -605,7 +605,7 @@ Actions and their `changes`:
 | `invite.revoke` | `invite` | |
 | `message.delete` | `message` | `{ "author": FID }`; recorded only when a member other than the author deletes it |
 | `report.update` | `report` | `{ "status": "resolved" \| "dismissed" }`; the moderator's note is the `reason` |
-| `automod.update` | `automod` | `{ "host_rules": bool, "client_rules": bool }`: which part changed. Host rules appear as sent; the client rules are encrypted (§2.14) and never appear. |
+| `automod.update` | `automod` | `{ "host_rules": bool, "client_rules": bool, "rules"? }`: which part changed. A host rule change carries the new rule set as `rules` (it is plaintext metadata); a content rule change (`channel_id` set) carries nothing of the rules, which are encrypted (§2.14b). |
 | `automod.trigger` | `member` | `{ "rule", "actions" }`, with `actor` `system` and `channel_id` set: a host rule matched a message and its `alert` action ran (§2.14a). The target is the sender. |
 
 Rules for the log:
