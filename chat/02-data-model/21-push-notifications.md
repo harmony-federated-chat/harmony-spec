@@ -32,7 +32,9 @@ A device registers one subscription with each host it uses:
   the push service answers `404` or `410` (the subscription is gone).
 
 Subscriptions are per host, like custom status (§2.19.3): a client registers with every host
-whose communities or DMs it wants to be woken for, and the host sends the push itself. A guest
+whose communities or DMs it wants to be woken for, and the host sends the push itself. A push
+service binds a subscription to one VAPID key (§2.21.2), so the client makes a separate push
+subscription for each host, with that host's key. A guest
 of another server is known to the host by the connection it makes, so the host has what it needs.
 Home servers play no part: they never see push traffic of another host, and a host never learns
 a member's subscriptions on other hosts.
@@ -82,8 +84,8 @@ For a new message the host sends one push to each *device* of each recipient whe
    the 30 s window is the default and MAY be changed by the operator). A mention or DM is
    delivered even inside the window when the previous push was only `message`.
 
-Edits, deletions, reactions, and messages in threads the member does not follow are not pushed
-in v0.2. The kind `call` is reserved for a later version.
+A message in a thread wakes only the members it mentions. Edits, deletions, reactions and
+webhook messages (§2.20) are not pushed in v0.2. The kind `call` is reserved for a later version.
 
 #### 2.21.5 The payload
 
