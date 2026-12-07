@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: 2026 Harmony contributors -->
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
 Part of the [harmony-chat specification](../../harmony-chat.md).
 
