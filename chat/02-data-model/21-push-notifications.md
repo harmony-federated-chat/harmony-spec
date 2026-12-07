@@ -106,5 +106,8 @@ The host sends in the background and never delays the sender of the message. It 
 times: after a network error or a `5xx` it waits 5 s, 30 s, 2 min and 10 min; after `429` or
 `503` it waits at least the push service's `Retry-After` (at most 1 hour). `404` and `410` delete
 the subscription at once; other `4xx` count as failures and are not retried (`413` means the
-host has a bug). Pushes that are still queued when the host restarts are dropped: a push is a
-hint, never a guarantee.
+host has a bug). A push that has failed is kept as a pending job in the database (with the number
+of attempts made and the time of the next one), so it survives a restart of the host; the host
+sends it when it is due, and drops it after the fifth attempt, once its TTL (1 hour after the
+push was made) has passed, or when its subscription is deleted. A push is still a hint, never a
+guarantee. Webhook messages (§2.20) wake members like any other message, always as `message`.
