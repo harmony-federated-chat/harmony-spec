@@ -93,3 +93,8 @@ The project owner decided the questions above as recommended, with these additio
   TLS prefers X25519MLKEM768 on every native connection; browsers and Caddy negotiate it too.
 - Keeper (Q6), history for offline members (Q7), size cap (Q11), plaintext structure (Q5),
   mention hints (Q4) and recovery code (Q2): as recommended.
+- Threads, forums and announcements (2026-12-07, §2.18): deferred are forum tags and tag
+  filters, private threads (a thread shares its channel's MLS group, so everyone who can view the
+  channel can read it), thread member lists and per-thread notification settings, following and
+  cross-posting announcement channels into other communities, threads in DMs, and server-side
+  auto-archive events (hosts archive lazily).

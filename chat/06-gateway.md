@@ -138,6 +138,19 @@ the server's account and is shown as such.
 | `pin.add` | viewers | `{ "channel_id", "message_id", "pinned_by", "pinned_at" }` (§2.17) |
 | `pin.remove` | viewers | `{ "channel_id", "message_id", "by" }` |
 
+#### 6.3.8 Threads (v0.2)
+
+| `t` | Recipients | `data` |
+|---|---|---|
+| `thread.create` | viewers of the channel | Thread (§2.18.1; the per-member read fields are absent) |
+| `thread.update` | viewers | Thread: a rename, archive, unarchive, lock, unlock or a new `auto_archive_minutes`. Sending a message to an archived thread unarchives it and sends this too. |
+| `thread.delete` | viewers | `{ "id", "channel_id", "community_id" }` |
+| `thread.read_state.update` | the member's own devices | `{ "thread_id", "channel_id", "last_read_id", "mention_count" }` (§2.18.7) |
+
+Messages in a thread are announced with `message.create` as usual; the envelope carries
+`thread_id` (§2.9.1). Hosts do not send `thread.update` when a thread merely reaches its
+auto-archive time (§2.18.4); clients derive that from `last_activity_at`.
+
 ### 6.4 Ordering and delivery
 
 - Core guaranteed delivery (core §10.4) applies to every dispatch: events reach the client in
@@ -147,7 +160,7 @@ the server's account and is shown as such.
   epoch `e` to a device before the `mls.commit` (or `mls.welcome`) that brought that device to
   epoch `e`.
 - `mls.*`, `history.*`, `message.*`, `reaction.*`, `community.*`, `channel.*`, `role.*`,
-  `member.*`, `dm.*`, `report.*`, `audit.*`, `automod.*`, `emoji.*`, `sticker.*` and `pin.*` events MUST NOT be collapsed or dropped in a `Resumed` replay.
+  `member.*`, `dm.*`, `report.*`, `audit.*`, `automod.*`, `emoji.*`, `sticker.*`, `pin.*` and `thread.*` events MUST NOT be collapsed or dropped in a `Resumed` replay.
   `typing.start` MAY be dropped and `presence.update`, `read_state.update` and `read.update` MAY be collapsed to
   the latest value per key (core §10.5).
 - When a resume is refused (core close code `4010`), the client reconnects, resubscribes and

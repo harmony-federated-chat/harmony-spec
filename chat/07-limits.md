@@ -48,4 +48,5 @@ configurable ones marked (c).
 | Custom emoji (v0.2) | 50 static and 50 animated per community; 512 KiB and 256 px per file |
 | Stickers (v0.2) | 30 per community; 1 MiB and 512 px per file |
 | Pins (v0.2) | 50 per channel |
+| Threads (v0.2) | 1000 unarchived per channel; name 1–100 characters; 5 new threads per minute per actor per channel |
 | Persona certificate lifetime (v0.2) | 30 days at most (clients use 14) |
