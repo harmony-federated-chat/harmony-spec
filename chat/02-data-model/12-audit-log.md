@@ -62,6 +62,8 @@ Actions and their `changes`:
 | `sticker.create`, `sticker.delete` | `sticker` | `{ "name" }` |
 | `sticker.update` | `sticker` | `{ field: { "old", "new" } }` for `name`, `description` |
 | `message.pin`, `message.unpin` | `message` | `{ "author": FID }`; `channel_id` is set (§2.17) |
+| `thread.delete` | `thread` | `{ "name" }`; `channel_id` is set (§2.18.4) |
+| `thread.lock`, `thread.unlock` | `thread` | `{ "name" }`; `channel_id` is set |
 | `report.update` | `report` | `{ "status": "resolved" \| "dismissed" }`; the moderator's note is the `reason` |
 | `automod.update` | `automod` | `{ "host_rules": bool, "client_rules": bool, "rules"? }`: which part changed. A host rule change carries the new rule set as `rules` (it is plaintext metadata); a content rule change (`channel_id` set) carries nothing of the rules, which are encrypted (§2.15b). |
 | `automod.trigger` | `member` | `{ "rule", "actions" }`, with `actor` `system` and `channel_id` set: a host rule matched a message and its `alert` action ran (§2.15a). The target is the sender. |

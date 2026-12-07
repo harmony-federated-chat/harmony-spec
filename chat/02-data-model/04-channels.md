@@ -33,7 +33,7 @@ Community channels, categories and DMs share one object type.
 | `id` | ULID | |
 | `community_id` | ULID? | `null` for DMs. |
 | `host` | string | Host domain. |
-| `type` | string | One of `category`, `text`, `announcement`, `voice`, `dm`, `group_dm`. |
+| `type` | string | One of `category`, `text`, `announcement`, `forum` (v0.2), `voice`, `dm`, `group_dm`. |
 | `name` | string? | 1–100 characters for community channels. Text channel names are lower-case, no whitespace (the server replaces runs of whitespace with `-`). Optional for `group_dm`, `null` for `dm`. |
 | `topic` | string? | ≤ 1024 characters. Plaintext to the host (Q5). |
 | `parent_id` | ULID? | The category, or `null`. Categories cannot be nested. |
@@ -53,8 +53,11 @@ Channel types:
 
 - `category`: a container. Holds no messages and has no MLS group.
 - `text`: an encrypted text channel.
-- `announcement`: reserved. In v0.1 it behaves exactly like `text`; following announcements
-  into other communities is deferred. Servers MAY reject creation with `UNSUPPORTED`.
+- `announcement`: an encrypted text channel where only members with `POST_ANNOUNCEMENTS` post
+  top-level messages (v0.2, §2.18.6). In v0.1 it behaves exactly like `text`. Following
+  announcements into other communities is deferred (§10).
+- `forum`: (v0.2, §2.18.5) a channel whose top-level items are threads (posts). It holds no
+  top-level messages and has an MLS group like a `text` channel.
 - `voice`: reserved for the future voice extension (task V1). v0.1 servers MUST reject creating
   one with `UNSUPPORTED`. Clients MUST display channels of type `voice`, and of any unknown type,
   as non-interactive entries and MUST NOT fail on them.

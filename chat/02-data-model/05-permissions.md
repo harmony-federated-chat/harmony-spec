@@ -37,13 +37,19 @@ Permissions are a 64-bit bitset, encoded as `uint64s`. Bit `n` has value `2^n`.
 | 23 | `MOVE_MEMBERS` | channel | Reserved for voice. |
 | 24 | `MANAGE_EXPRESSIONS` | community | (v0.2) Create, rename and delete custom emoji and stickers (§2.16). |
 | 25 | `PIN_MESSAGES` | channel | (v0.2) Pin and unpin messages (§2.17). Members with `MANAGE_MESSAGES` can too. |
-| 26–30 | | | Reserved. |
+| 26 | `CREATE_THREADS` | channel | (v0.2) Start a thread from a message, or a post in a forum channel (§2.18). |
+| 27 | `SEND_MESSAGES_IN_THREADS` | channel | (v0.2) Send messages in threads (§2.18.2). |
+| 28 | `MANAGE_THREADS` | channel | (v0.2) Rename, archive, lock and delete any thread (§2.18.4). |
+| 29 | `POST_ANNOUNCEMENTS` | channel | (v0.2) Post top-level messages in an `announcement` channel (§2.18.6). |
+| 30 | | | Reserved. |
 | 31 | `ADMINISTRATOR` | community | All permissions in all channels; bypasses overwrites. |
 | 32–63 | | | Reserved. Servers MUST reject bitsets with reserved bits set. |
 
 Default `@everyone` permissions for a new community:
 `VIEW_CHANNEL | SEND_MESSAGES | READ_MESSAGE_HISTORY | ADD_REACTIONS | ATTACH_FILES | EMBED_LINKS | CREATE_INVITE | CHANGE_NICKNAME`
-= `"17471"`.
+= `"17471"` in v0.1. From v0.2 it also has `CREATE_THREADS | SEND_MESSAGES_IN_THREADS`
+= `"201344063"`. A v0.2 host adds these two bits to the `@everyone` role of existing communities
+when it first starts with threads, so that threads work there; admins can remove them again.
 
 In DMs and group DMs every participant has bits 0–7, 10 and 25; the `group_dm` owner can also
 rename it and remove participants. No other permissions apply to DMs.
