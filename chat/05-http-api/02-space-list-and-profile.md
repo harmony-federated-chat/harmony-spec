@@ -30,6 +30,14 @@ without `folder` leaves its folder. Deleting a folder dissolves it: its communit
 the list at the top level. Every change to the list is pushed to the actor's devices as
 `spaces.update` (§6.3.4).
 
+**v0.2: pinned channels.** A community space may carry `pinned`: an array of at most 100
+different channel IDs (ULIDs) in the order the actor wants them at the top of that community's
+channel list. It is absent when empty, and not allowed on `dm` and `folder` spaces. The server
+does not check that the channels exist: clients drop unknown ones. Like the rest of the space
+list it is plaintext metadata on the provider, and a change is pushed as `spaces.update`.
+Because `PUT` replaces the whole space, a client that changes a community space keeps the
+`pinned` it read.
+
 **v0.2: DM request key** (§4.3.8):
 
 | Method, path | Auth | Request → Response |
