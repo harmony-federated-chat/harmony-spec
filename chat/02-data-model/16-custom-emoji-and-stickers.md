@@ -40,7 +40,7 @@ reactions. They are *community assets*, like the community icon (§2.2):
 | `size` | number | Bytes as stored. |
 | `created_by`, `created_at` | FID, ts | |
 
-Limits (§7): at most 50 static and 50 animated emoji per community, 256 KiB per file. The host
+Limits (§7): at most 50 static and 50 animated emoji per community, 512 KiB per file. The host
 decodes every upload, rejects what does not decode, and strips what it can: a static image is
 re-encoded to WebP and fits 256 px; an animated image is kept as it is and MUST already fit 256
 px.
@@ -49,7 +49,8 @@ px.
 
 A sticker has the same fields as an emoji, plus `description` (string?, at most 100 characters,
 for accessibility). Its `name` follows the same rule and is unique among the community's
-stickers. Limits (§7): at most 30 stickers per community, 512 KiB per file, 512 px.
+stickers. Limits (§7): at most 30 stickers per community, 1 MiB per file, 512 px. Clients
+should shrink a larger still picture to fit before uploading it.
 
 #### 2.16.3 Permissions
 
