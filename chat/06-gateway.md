@@ -87,7 +87,8 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 |---|---|---|
 | `dm.create`, `dm.update` | participants (v0.2: accepted ones; `dm.create` also goes to a participant when they accept, §3.3.1) | Channel |
 | `dm.remove` | the removed participant | `{ "id", "reason": "left" \| "removed" }` |
-| `presence.update` | devices that share a focused community or a DM with the actor, and the actor's own devices | Presence |
+| `presence.update` | devices that share a focused community or a DM with the actor, and the actor's own devices | Presence (v0.2: with `custom_status` and `activity` when set, §2.19.3) |
+| `status.update` (v0.2) | the actor's own devices | Status (§2.19.2; also while invisible) |
 | `inbox.item` (provider) | the actor's devices | inbox item (§5.13; v0.2: kind `dm` or `dm.request`, §3.3.1) |
 | `spaces.update` (provider) | the actor's devices | `{ "items": [Space] }` |
 | `profile.update` (provider) | the actor's devices | Profile (§2.8) |
