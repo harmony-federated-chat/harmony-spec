@@ -140,7 +140,7 @@ the server's account and is shown as such.
 | `pin.remove` | viewers | `{ "channel_id", "message_id", "by" }` |
 | `webhook.create`, `webhook.update` | members with `MANAGE_WEBHOOKS` | Webhook (§2.20.1; never the token) |
 | `webhook.delete` | members with `MANAGE_WEBHOOKS` | `{ "community_id", "id" }` |
-| `commands.update` | members | `{ "community_id", "bot": FID, "commands": Command[] }` (§2.20.3, v0.2); an empty list when the bot left |
+| `commands.update` | members | `{ "community_id", "bot": FID, "commands": Command[] }` (§2.20.3, v0.2) |
 
 #### 6.3.8 Threads (v0.2)
 

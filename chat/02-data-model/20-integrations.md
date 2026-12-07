@@ -100,8 +100,8 @@ community:
   `channel`) and `required` (default `false`; required options come first).
 - A bot has at most 100 commands per community. A bot replaces its whole set at once.
 
-The host stores commands as plaintext metadata (like role names). A bot's commands disappear
-when it leaves or is removed from the community. Members of the community, including members
+The host stores commands as plaintext metadata (like role names). A bot's commands are not listed once
+it has left or been removed from the community (clients drop them on the member event). Members of the community, including members
 from other servers, list the commands of all bots there (§5.19.2).
 
 #### 2.20.4 Invoking a command
