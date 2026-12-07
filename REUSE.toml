@@ -24,6 +24,7 @@ path = [
     "interop/polyproto-rs/README.md",
     "crates/harmony-desktop/assets/fonts/README.md",
     "crates/harmony-desktop/assets/icons/*.rgba",
+    "assets/brand/png/*.png",
     "crates/harmony-desktop/src/tokens_gen.rs",
 ]
 SPDX-FileCopyrightText = "2026 Harmony contributors"
