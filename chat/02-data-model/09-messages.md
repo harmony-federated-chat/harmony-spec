@@ -46,7 +46,7 @@ envelope; the content is inside `ciphertext`.
 | `client_ts` | ts | Sender clock. The host MUST reject envelopes more than 5 minutes off its own clock. |
 | `attachment_ids` | ULID[] | Attachment blobs referenced (§5.11). The host uses it for access control and garbage collection. |
 | `mention_hints` | object? | Cleartext copy of the mentions, so the host can count unread mentions and notify offline members (Q4). `null` for edits without mention changes and for reactions. |
-| `thread_id` | ULID? | (v0.2, §2.18.2) The thread the message belongs to; `null` or absent for channel messages. Host-assigned routing data: the outer signature does not cover it. |
+| `thread_id` | ULID? | (v0.2, §2.18.2) The thread the message belongs to; `null` or absent for channel messages. Host-assigned routing data, set from the `thread_id` query parameter of the send request (§5.17.2); the outer signature does not cover it. |
 | `reaction_tag` | b64u? | `reaction` only: opaque 16-byte tag (§4.7.4). |
 | `signature` | b64u | Outer polyproto signature (§4.8.1). |
 | `created_at` | ts | Host clock at acceptance. |

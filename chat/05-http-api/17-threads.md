@@ -26,9 +26,9 @@ unknown or invisible channel, thread or message; `LIMIT_REACHED` at 1000 unarchi
 
 #### 5.17.2 Messages of a thread
 
-- `POST /channels/{cid}/messages` (§5.9.2) with `thread_id` in the envelope: needs
+- `POST /channels/{cid}/messages?thread_id=<tid>` (§5.9.2; the thread is a query parameter, not part of the signed envelope): needs
   `SEND_MESSAGES_IN_THREADS` instead of `SEND_MESSAGES`. `NOT_FOUND` if the thread is not in the
-  channel. In a `forum` channel `thread_id` is required; in an `announcement` channel a message
+  channel. In a `forum` channel `thread_id` is required, and a first message is sent with `POST /channels/{cid}/threads` instead; in an `announcement` channel a message
   without `thread_id` needs `POST_ANNOUNCEMENTS` too.
 - `GET /channels/{cid}/messages?thread_id=<tid>` (§5.9.1): the messages of that thread, with
   the usual paging. Without `thread_id`, only messages that are not in a thread are listed.

@@ -52,7 +52,7 @@ threads as its top-level items. An *announcement* channel restricts who posts.
 #### 2.18.2 Messages in a thread
 
 A thread is a field of the message, not a child channel: a thread message is an ordinary
-envelope of the parent channel (§2.9.1) with an extra `thread_id`.
+envelope of the parent channel (§2.9.1) that the host stores and serves with a `thread_id`.
 
 **Why not a child channel.** A channel owns an MLS group scope, permission overwrites, a
 position in the channel list, read state and history keys (§2.4, §4.3). A child channel would
