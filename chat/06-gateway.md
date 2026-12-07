@@ -146,6 +146,7 @@ the server's account and is shown as such.
 | `thread.create` | viewers of the channel | Thread (§2.18.1; the per-member read fields are absent) |
 | `thread.update` | viewers | Thread: a rename, archive, unarchive, lock, unlock or a new `auto_archive_minutes`. Sending a message to an archived thread unarchives it and sends this too. |
 | `thread.delete` | viewers | `{ "id", "channel_id", "community_id" }` |
+| `thread.read.update` (v0.2) | devices of the other viewers of the channel; never while receipts are off (§2.10.1) | `{ "thread_id", "channel_id", "fid", "last_read_id": ULID? }`; `null` retracts (§2.18.7) |
 | `thread.read_state.update` | the member's own devices | `{ "thread_id", "channel_id", "last_read_id", "mention_count" }` (§2.18.7) |
 
 Messages in a thread are announced with `message.create` as usual; the envelope carries
