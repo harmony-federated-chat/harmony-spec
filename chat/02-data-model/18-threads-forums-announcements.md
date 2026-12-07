@@ -130,8 +130,14 @@ delete other people's messages. Following an announcement channel from another c
 Each member has a read position per thread, separate from the channel's: `last_read_id` and
 `mention_count` (mentions in messages after it), set with `PUT /threads/{tid}/read` (§5.17.3).
 The host sends `thread.read_state.update` to the member's own devices. Thread messages do not
-count towards the channel's `mention_count` or `last_read_id`. Thread read positions are not
-shared with other members.
+count towards the channel's `mention_count` or `last_read_id`. Thread read positions are shared
+as read receipts (§2.10.1), with the same settings and one-way opt-out: when a member marks a
+thread read and shares receipts, the host sends `thread.read.update` (§6.3.3),
+`{ "thread_id", "channel_id", "fid", "last_read_id": ULID? }`, to the devices of the other members
+who can see the channel (`null` retracts, e.g. after opting out), never to the reader's own devices
+and not coalesced. `GET /threads/{tid}/read-positions` returns `{ "items": [{ "fid",
+"last_read_id" }] }`, newest first, at most 200, without members who opted out. Clients show the
+avatars as for channels.
 
 #### 2.18.8 Federation
 
