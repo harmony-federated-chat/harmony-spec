@@ -62,6 +62,7 @@ Actions and their `changes`:
 | `sticker.create`, `sticker.delete` | `sticker` | `{ "name" }` |
 | `sticker.update` | `sticker` | `{ field: { "old", "new" } }` for `name`, `description` |
 | `message.pin`, `message.unpin` | `message` | `{ "author": FID }`; `channel_id` is set (§2.17) |
+| `webhook.create`, `webhook.delete` | `webhook` | `{ "name" }`; `channel_id` is set (§2.20.1) |
 | `thread.delete` | `thread` | `{ "name" }`; `channel_id` is set (§2.18.4) |
 | `thread.lock`, `thread.unlock` | `thread` | `{ "name" }`; `channel_id` is set |
 | `report.update` | `report` | `{ "status": "resolved" \| "dismissed" }`; the moderator's note is the `reason` |
