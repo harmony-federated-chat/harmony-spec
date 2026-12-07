@@ -41,7 +41,7 @@ Permissions are a 64-bit bitset, encoded as `uint64s`. Bit `n` has value `2^n`.
 | 27 | `SEND_MESSAGES_IN_THREADS` | channel | (v0.2) Send messages in threads (§2.18.2). |
 | 28 | `MANAGE_THREADS` | channel | (v0.2) Rename, archive, lock and delete any thread (§2.18.4). |
 | 29 | `POST_ANNOUNCEMENTS` | channel | (v0.2) Post top-level messages in an `announcement` channel (§2.18.6). |
-| 30 | | | Reserved. |
+| 30 | `MANAGE_WEBHOOKS` | community | (v0.2) Create, rename and delete webhooks (§2.20.1). |
 | 31 | `ADMINISTRATOR` | community | All permissions in all channels; bypasses overwrites. |
 | 32–63 | | | Reserved. Servers MUST reject bitsets with reserved bits set. |
 
