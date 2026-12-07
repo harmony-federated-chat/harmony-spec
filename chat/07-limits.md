@@ -53,3 +53,4 @@ configurable ones marked (c).
 | Webhooks (v0.2) | 15 per channel, 100 per community; name and `username` 1–80 characters; `content` 1–4000 characters; request body 16 KiB; 30 posts per minute per webhook, 5 per 5 seconds per channel |
 | Bot commands (v0.2) | 100 per bot and community; 10 options per command; name 1–32 characters, description 1–100 |
 | Custom status and activity (v0.2) | text 128 characters; unicode emoji 32 bytes; expiry at most 7 days ahead |
+| Push (v0.2) | one subscription per device; endpoint 2048 bytes; one push per device and channel per 30 seconds (c); 5 delivery attempts; TTL 1 hour |
