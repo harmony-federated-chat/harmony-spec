@@ -15,6 +15,7 @@ configurable ones marked (c).
 | Envelope request body | 128 KiB |
 | Attachments per message | 10 |
 | Attachment size (ciphertext) | 25 MiB (c) |
+| Attachment storage per actor per host (v0.2) | 1 GiB (c), and per actor by the host's administrators; 0 = no limit (§5.11.1) |
 | Embeds per message | 5 |
 | Reactions per message | 20 distinct tags |
 | Community name, channel name, role name | 100 characters |

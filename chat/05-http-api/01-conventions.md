@@ -49,6 +49,7 @@ Error body for every `4xx`/`5xx`:
 | 409 | `ALREADY_EXISTS` | Object exists and cannot be created twice. |
 | 410 | `INVITE_INVALID` | Invite expired, used up or revoked. |
 | 413 | `PAYLOAD_TOO_LARGE` | |
+| 413 | `QUOTA_EXCEEDED` | (v0.2) The actor's attachment storage on this host is full (§5.11.1). `details`: `used`, `limit`, `needed` (bytes). |
 | 503 | `CONTINUITY_RESTRICTED` | The session is in continuity mode (core §11): its actor's home server cannot be reached, and its profile does not allow this request (see §9.3). |
 | 422 | `CERT_UNVERIFIABLE` | Author's ID-Cert or its status cannot be established now (not `currentVerified`). Clients retry with backoff. |
 | 429 | `RATE_LIMITED` | |

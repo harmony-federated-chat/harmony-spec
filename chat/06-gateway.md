@@ -74,6 +74,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 | `message.update` | viewers | `{ "channel_id", "message_id", "edit": Envelope }` |
 | `message.verification` | viewers | `{ "channel_id", "message_id", "verification" }`: the host resolved a message it had accepted as `degradedContinuity` (core §11.4); `verification` is `currentVerified` or `revoked`. |
 | `message.delete` | viewers | `{ "channel_id", "id" }` |
+| `attachment.delete` | viewers | (v0.2) `{ "channel_id", "message_id", "attachment_id" }`: the uploader deleted the file (§5.11.2); the message stays |
 | `reaction.add` | viewers | `{ "channel_id", "message_id", "tag", "fid", "count", "envelope": Envelope }` |
 | `reaction.remove` | viewers | `{ "channel_id", "message_id", "tag", "fid", "count" }` |
 | `typing.start` | viewers (focused communities and DMs only, §6.5) | `{ "channel_id", "fid", "until": ts }` |

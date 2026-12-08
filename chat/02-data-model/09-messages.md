@@ -106,6 +106,8 @@ An edit replaces `text`, `embeds` and `mentions`. Attachments can only be remove
   session's actor equal the original message's author; otherwise the edit is ignored.
 - Deletion (by the author, or by a member with `MANAGE_MESSAGES`) removes the message, all its
   edits, reactions and attachment blobs from the host. The host emits `message.delete`.
+- (v0.2) An uploader can delete one of their attachments without deleting the message, to free
+  storage (§5.11.2). The message keeps its text; clients show the file as deleted.
 
 #### 2.9.4 Attachments
 

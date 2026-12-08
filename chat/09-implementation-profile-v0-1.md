@@ -30,6 +30,7 @@ Part of the [harmony-chat specification](../harmony-chat.md).
 - Verification states and the pending states of §4.10.
 - Reports with verifiable evidence; moderator list and resolve.
 - (v0.2) Audit log (§2.12), slow mode (§2.13), member timeouts (§2.14) and auto-moderation (§2.15): host rules and encrypted content rules, with the clients' enforcement.
+- (v0.2) Attachment storage quota per actor per host, listing and deleting one's own uploads, `attachment.delete`, and deleting replaced public images (§5.11.1, §5.11.2, §5.12).
 - Gateway per §6, including resume behaviour.
 - Limits of §7, enforced by the server.
 - Federation: members, DMs and invites across servers with FSATs (requires milestone M5; before
