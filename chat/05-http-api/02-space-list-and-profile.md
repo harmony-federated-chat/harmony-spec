@@ -42,5 +42,5 @@ Because `PUT` replaces the whole space, a client that changes a community space 
 
 | Method, path | Auth | Request → Response |
 |---|---|---|
-| `PUT /me/request-key` | Own | `{ "statement": RequestKeyStatement }` → 204 |
+| `PUT /me/request-key` | Own | `{ "statement": RequestKeyStatement }` → 204; `ALREADY_EXISTS` if another key is published (§4.3.8) |
 | `GET /actors/{fid}/request-key` | none | → `{ "statement": RequestKeyStatement }`, or `NOT_FOUND` if none is published |
