@@ -108,7 +108,10 @@ Every actor has one personal group on its provider, holding all its devices. It 
 - device sync: a device's history keys copied to the actor's new devices (§4.5).
 
 Its first device creates it on first login, like §4.3.4 (the provider sends `mls.group_needed`
-with kind `personal`).
+with kind `personal`). The event goes to that device's session only, and a client publishes its
+approval root and first key packages before its gateway connection is up; so while the actor
+has no personal group, the provider sends the pending lease again (or a new one) when an
+approved device of the actor subscribes.
 
 #### 4.3.8 DM request key (v0.2)
 
@@ -134,8 +137,10 @@ purpose, the **DM request key**, which nobody but the recipient's approved devic
   `signature` covers the JCS of the object without it.
 - **Publishing.** `PUT /me/request-key` (§5.2). The provider checks that the statement is for
   the caller's actor, that `session_id` is the caller's own approved session, and the signature
-  against the certificate `serial` (`SIGNATURE_INVALID`, `NOT_ENTITLED`). A newer `issued_at`
-  replaces the older statement; `GET /actors/{fid}/request-key` serves the current one without
+  against the certificate `serial` (`SIGNATURE_INVALID`, `NOT_ENTITLED`). The actor has at most
+  one published key, and the first device to publish one wins: while a key is published, a
+  statement for another `key_id` is refused (`ALREADY_EXISTS`); one for the same `key_id` with a
+  newer `issued_at` replaces it. `GET /actors/{fid}/request-key` serves the current one without
   authentication, like device approvals (§5.10.7).
 - **Checking.** A sender MUST verify the statement before sealing: the certificate's chain to the
   actor's home server (core §9.5), the signature, and that `session_id` is approved with that
@@ -147,11 +152,18 @@ purpose, the **DM request key**, which nobody but the recipient's approved devic
   personal group (§4.3.7) in `device_sync` part 0 (`request_key`: `{ "key_id", "public": b64u, "private": b64u }`,
   §4.6.5) and in a `request_key` application message to the personal group whenever it changes.
   A receiver MUST check that the sender is a device of its own actor.
-- **Rotation.** Whenever a device of the actor is retired (§5.10.6) or approvals are reset
-  (§4.2.7), an approved device that remains generates a new key, publishes it and sends it to the
-  remaining devices. Devices keep the private halves of the last 4 keys so that items already
-  in the inbox can be opened; items sealed to a key the device no longer has show without
-  preview.
+- **Rotation.** Whenever a device of the actor is retired (§5.10.6), its session ends, or
+  approvals are reset (§4.2.7), the provider unpublishes the actor's key before it announces the
+  change (`device.remove`, `device.reset`). An approved device that finds no published key, on
+  that event or when it is next ready, generates a new one and publishes it. Several devices
+  may race; the provider keeps the first (see *Publishing*). Only the device whose key was
+  published sends it to the actor's other devices in the personal group, catching up with the
+  group first if a commit moved it on; the removed device can no longer fetch it. A device that
+  lost the race drops its key and uses the published one, which reaches it from the winner.
+  Since any remaining device rotates, an offline device does not stop the rotation, and if all
+  were offline the first one to be ready makes the key. Devices keep the private halves of the
+  last 4 keys so that items already in the inbox can be opened; items sealed to a key the
+  device no longer has show without preview.
 - **Payload.** The plaintext (JCS) is a signed object of the sender's device:
 
 ```json
