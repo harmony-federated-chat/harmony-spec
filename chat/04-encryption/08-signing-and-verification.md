@@ -33,9 +33,10 @@ be reached again.
 
 Content still in the `degradedContinuity` state stays on the host that accepted it: that host
 serves it to its own clients, marked as such, and MUST NOT pass it to another host (for example
-in re-signing batches or `messages.p2mb`, §8.3) until it is resolved to `currentVerified`. A
-message whose resolution stays `degradedContinuity` for good (the home server is lost) is
-therefore never re-signed or exported.
+in re-signing batches or `messages.p2mb`, §8.3) until it is resolved to `currentVerified`. The one exception is a community move (§8.7.3): the
+content moves with the community, still marked, and the new host takes over the resolution (core
+§11.4). A message whose resolution stays `degradedContinuity` for good (the home server is lost)
+is therefore never re-signed or exported in `messages.p2mb`.
 
 The outer signature satisfies core §9.5.1 (servers verify message signatures) and makes
 re-signing on migration possible without decrypting (§8).

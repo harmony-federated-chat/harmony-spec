@@ -50,7 +50,7 @@ that (§4.6.3).
 **Q8. Moving a community to another host.** *Recommendation:* defer to v0.2: export the
 community structure and envelopes signed by the owner, import on the new host, and let members'
 clients re-join groups by external commit. History keys stay valid because content is not
-re-encrypted. *Superseded by the H9 draft (§8.7); its own questions are in §8.13.*
+re-encrypted. *Superseded 2026-12-13 by §8.7; the decisions are recorded in §8.12.*
 
 **Q9. Leaving with MLS SelfRemove.** openmls supports it (`leave_group_via_self_remove`).
 *Recommendation:* not in v0.1; host-driven reconciliation already removes leavers and avoids a
@@ -69,7 +69,8 @@ their group).
 
 **Q12. `degradedContinuity` content.** *Closed 2026-12-13 (Henrik):* hosts accept messages from
 availability-profile sessions as `degradedContinuity` and resolve them by core §11.4; such content
-is not passed to other hosts until resolved (§4.8.1, §9.3). Residual risk, until core closes its
+is not passed to other hosts until resolved (§4.8.1, §9.3), except in a community move, where it
+moves still marked and the new host resolves it (§8.7.3, narrowed 2026-12-13). Residual risk, until core closes its
 open TODO in §11.1: a host could falsely claim that an actor's home server is unreachable. The
 damage is bounded: sending needs the key trial (only the actor's device can send), the content
 stays visibly unverified, and revoked certificates are caught on resolution.

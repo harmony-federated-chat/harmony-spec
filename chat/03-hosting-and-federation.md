@@ -185,4 +185,4 @@ a member. The old owner keeps their roles. If the owner's account is gone (delet
 server unreachable for 30 days), the host operator MAY assign a new owner through server
 administration; this is outside the protocol. Deleting a community is owner-only.
 
-Moving a community to another host: §8.7 (H9 draft; Q8).
+Moving a community to another host: §8.7 (Q8).

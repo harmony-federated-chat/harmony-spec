@@ -19,7 +19,7 @@ Part of the [harmony-chat specification](../harmony-chat.md).
   authored into `messages.p2mb` (§8.3). Envelopes stay encrypted; the actor's clients can decrypt
   them with the keys in their vault. Community messages cannot be imported elsewhere as the
   actor's own (they are tied to their community, core §12.1); a whole community moves with
-  §8.7, and an actor takes what they could read as a personal archive (§8.9, H9 draft).
+  §8.7, and an actor takes what they could read as a personal archive (§8.9).
 - **Provider data.** Profile, space list, blocks, inbox, vault records and key packages move by
   the client copying them to the new provider: vault records are copied as they are (they are
   already encrypted), new wrappers are created, and new key packages are generated for the new
@@ -73,5 +73,5 @@ Returned re-signed batches use the same format with the new `id_cert` and signat
 These routes follow the core re-signing authorization; the core re-signing grant routes
 (core API documentation) are used for step 1 of §8.2.
 
-Portable history (community moves, personal archives, imports from other apps) continues in
-[§8.5–§8.13](08b-portable-history.md) (H9 draft).
+Portable history (community moves, personal archives, mirrors) continues in
+[§8.5–§8.12](08b-portable-history.md). Importing history from other chat apps is out of scope.
