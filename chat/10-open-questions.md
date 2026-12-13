@@ -67,8 +67,12 @@ cost with openmls at 20 000 leaves before raising it. If too slow, split the @ev
 member hash into several groups sharing one channel (a later, compatible change: messages name
 their group).
 
-**Q12. `degradedContinuity` content.** *Recommendation:* v0.1 hosts reject it (§4.8.1); revisit
-together with core continuity (milestone M9).
+**Q12. `degradedContinuity` content.** *Closed 2026-12-13 (Henrik):* hosts accept messages from
+availability-profile sessions as `degradedContinuity` and resolve them by core §11.4; such content
+is not passed to other hosts until resolved (§4.8.1, §9.3). Residual risk, until core closes its
+open TODO in §11.1: a host could falsely claim that an actor's home server is unreachable. The
+damage is bounded: sending needs the key trial (only the actor's device can send), the content
+stays visibly unverified, and revoked certificates are caught on resolution.
 
 **Q13. Host-enforced history permission.** Members of a scope could in principle share keys
 with each other outside the host's rules. *Recommendation:* accept; a member can always copy
