@@ -50,7 +50,7 @@ that (§4.6.3).
 **Q8. Moving a community to another host.** *Recommendation:* defer to v0.2: export the
 community structure and envelopes signed by the owner, import on the new host, and let members'
 clients re-join groups by external commit. History keys stay valid because content is not
-re-encrypted.
+re-encrypted. *Superseded by the H9 draft (§8.7); its own questions are in §8.13.*
 
 **Q9. Leaving with MLS SelfRemove.** openmls supports it (`leave_group_via_self_remove`).
 *Recommendation:* not in v0.1; host-driven reconciliation already removes leavers and avoids a

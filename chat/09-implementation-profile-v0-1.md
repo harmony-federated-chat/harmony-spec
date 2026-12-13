@@ -53,13 +53,13 @@ community is the creator's home server.
 | Slow mode, auto-moderation | | specified in v0.2 (§2.13, §2.15) |
 | Webhooks, bot slash commands | | later |
 | Push notifications (Web Push, mobile) | | later; payloads carry no content, only "something new on host X" |
-| Moving communities between hosts | | Q8 |
+| Moving communities between hosts | | §8.7 (H9 draft) |
 | SelfRemove-based leaving | | Q9 |
 | Recovery code wrapper | wrapper kind `recovery` | Q2 |
 | Hybrid signatures in MLS handshake messages (needs an MLS hybrid signature scheme) | | Q10 |
 | Encrypted channel names and topics | | Q5 |
 | Lazy member lists for large communities | | when communities exceed 1000 members |
-| Re-encrypting inner signatures on migration | | later |
+| Re-encrypting inner signatures on migration | | not needed for H9 (§8.5 rule 4); later if ever |
 
 ### 9.3 Continuity (core §11)
 
