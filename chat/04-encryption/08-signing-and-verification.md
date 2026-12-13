@@ -26,8 +26,16 @@ Every envelope carries two polyproto signatures by the sending session's identit
 
 All fields MUST be present (with `null` where empty). The host MUST verify it per core §9.5.1
 before accepting the envelope, and MUST only accept envelopes whose evaluation result is
-`currentVerified` (core §9.5.3). v0.1 hosts MUST NOT accept or relay content in the
-`degradedContinuity` state.
+`currentVerified` (core §9.5.3), with one exception: a session in the availability profile (core
+§11.2.3, §9.3) may send a message, which the host accepts as `degradedContinuity` after committing
+the resolution record of core §11.4, and resolves by core §11.4 when the author's home server can
+be reached again.
+
+Content still in the `degradedContinuity` state stays on the host that accepted it: that host
+serves it to its own clients, marked as such, and MUST NOT pass it to another host (for example
+in re-signing batches or `messages.p2mb`, §8.3) until it is resolved to `currentVerified`. A
+message whose resolution stays `degradedContinuity` for good (the home server is lost) is
+therefore never re-signed or exported.
 
 The outer signature satisfies core §9.5.1 (servers verify message signatures) and makes
 re-signing on migration possible without decrypting (§8).
@@ -64,7 +72,8 @@ certificate cache (core §9.6, §9.7):
 | `historicallyVerified` | Show normally (old messages; the author's cert may have expired since). |
 | `rejected` | Do not show the message. Log it locally. Hosts should never relay such content. |
 | `revoked` | Show only if `created_at` is before the revocation time (as `historicallyVerified`); otherwise do not show. |
+| `degradedContinuity` | Show, visibly marked as not yet verified (sent while the author's home server was unreachable, core §11.2.3). Update the marking when the host reports the resolution (`message.verification`, §6). |
 
-`degradedContinuity` cannot occur in v0.1 (§4.8.1). A signature check that cannot be done yet
+A signature check that cannot be done yet
 (cert fetch failing) is retried per core §9.6 and the message is held in the pending state
 (§4.10) until a final state is known.
