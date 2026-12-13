@@ -61,7 +61,7 @@ is authenticated:
 
 | Codec | Clear prefix |
 |---|---|
-| VP8 | 10 bytes of a keyframe, 3 bytes of a delta frame (the frame tag and, on keyframes, the start code and dimensions, RFC 6386 §9.1). A frame shorter than its prefix is sent with the whole frame as prefix and an empty SFrame plaintext. |
+| VP8 | 10 bytes of a keyframe, 3 bytes of a delta frame (the frame tag and, on keyframes, the start code and dimensions, RFC 6386 §9.1). |
 | Opus | 1 byte (the TOC byte, RFC 6716 §3.1). |
 
 The transmitted frame is:
@@ -71,7 +71,11 @@ clear_prefix || SFrame header || SFrame ciphertext (with tag)
 ```
 
 where the SFrame ciphertext encrypts the rest of the frame and `clear_prefix` is passed to SFrame
-as metadata (RFC 9605 §4.4.3), so it is part of the AAD. Codecs not listed here MUST NOT be used
+as metadata (RFC 9605 §4.4.3), so it is part of the AAD. A frame shorter than its clear prefix is
+not a valid frame of its codec (every VP8 frame has the 3-byte frame tag, every keyframe the
+10-byte start, every Opus packet the TOC byte): the sender MUST drop it, and the receiver MUST
+drop a transmitted frame shorter than its clear prefix plus an SFrame header and tag. The prefix
+length is thus always known from the codec and the first byte. Codecs not listed here MUST NOT be used
 (§4.4).
 
 ### 6.4 Epoch changes during a call
