@@ -53,7 +53,7 @@ community is the creator's home server.
 | Slow mode, auto-moderation | | specified in v0.2 (§2.13, §2.15) |
 | Webhooks, bot slash commands | | later |
 | Push notifications (Web Push, mobile) | | later; payloads carry no content, only "something new on host X" |
-| Moving communities between hosts | | §8.7 (H9 draft) |
+| Moving communities between hosts | | §8.7 |
 | SelfRemove-based leaving | | Q9 |
 | Recovery code wrapper | wrapper kind `recovery` | Q2 |
 | Hybrid signatures in MLS handshake messages (needs an MLS hybrid signature scheme) | | Q10 |

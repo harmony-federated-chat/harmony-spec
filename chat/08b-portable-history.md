@@ -4,14 +4,15 @@
 Part of the [harmony-chat specification](../harmony-chat.md). Continues
 [§8 Migration](08-migration.md).
 
-> **Draft (H9, 2026-12-13).** Not yet decided. The open questions are listed in §8.13; the text
-> below assumes the recommended answers.
+> **Decided (H9, 2026-12-13).** The decisions are recorded in §8.12. Importing history from other
+> chat apps is out of scope.
 
 ### 8.5 Portable history: principles
 
 History moves between servers in three ways: a whole community moves to another host (§8.7), an
 actor takes the conversations they could read to their new provider as a personal archive
-(§8.9), and history from other chat apps is imported (§8.11). All three rest on the same rules:
+(§8.9), and the owner's keeper mirrors a community so it can move even when its host is gone
+(§8.8). All three rest on the same rules:
 
 1. **Envelopes are host-independent.** Neither signature names the host (§4.8.1, §4.8.2), and the
    ciphertext's AAD names only the channel (§4.7). An envelope copied to another server
@@ -22,9 +23,8 @@ actor takes the conversations they could read to their new provider as a persona
    `reaction_tag`, `signature` and `created_at` unchanged, and keep `resigned_from` (§8.2) where
    present.
 3. **Nobody signs for another author.** Moving history never re-signs an envelope. Only its
-   author may change its outer signature, by the re-signing of §8.2 (core §12.3). Imported
-   history from other apps is signed by the importer and marked as imported (§8.11); it is never
-   presented as written by an FID.
+   author may change its outer signature, by the re-signing of §8.2 (core §12.3). Importing
+   history from other chat apps is out of scope.
 4. **No re-encryption.** Content keeps its `(group_id, epoch)` history key (§4.6). Readers
    decrypt moved history with the keys they already hold in their local store or vault, or
    request them (§4.6.4). Inner signatures are not changed: re-signing or re-encrypting the inner
@@ -106,7 +106,7 @@ stay the same, so every envelope keeps verifying (§8.5) and no member has to re
 MLS groups are not moved: the new host binds new groups to itself (§4.2.3), and members' devices
 join them through the usual group creation and reconciliation (§4.3.4, §4.4).
 
-Only the owner may move a community (Q-H9-2). The move is a sensitive action: the old host MUST
+Only the owner may move a community (§8.12). The move is a sensitive action: the old host MUST
 require the core §6.6 confirmation for `POST /communities/{id}/move`.
 
 #### 8.7.2 Structure
@@ -136,7 +136,7 @@ re-send their positions after the move). Webhooks are re-created with new secret
    communities) downloads `GET /communities/{id}/archive` from the old host: a community archive
    (§8.6) without manifest, which the client completes. The old host MUST include every envelope
    it stores for the community, including `degradedContinuity` ones, which it marks with their
-   resolution record (core §11.4: cert serial and send timestamp) (Q-H9-4). The client verifies
+   resolution record (core §11.4: cert serial and send timestamp) (§8.12). The client verifies
    every outer signature, computes the digests, and signs the manifest with `move`:
 
    ```json
@@ -190,9 +190,9 @@ A host whose community is `moved` MUST:
 - answer every route under `/communities/{id}`, `/channels/{cid}` of its channels, and invite
   previews of its invites, with `410 COMMUNITY_MOVED`, `details: { "host", "community_id" }`;
 - serve the move notice at `GET /communities/{id}/move` without authentication;
-- keep the redirect for at least 365 days (Q-H9-3);
+- keep the redirect for at least 365 days (§8.12);
 - stop serving content to anyone, and delete envelopes and attachments of the community after 30
-  days (Q-H9-3). Until then the owner MAY abort the move only by moving it back.
+  days (§8.12). Until then the owner MAY abort the move only by moving it back.
 
 #### 8.7.6 Verifying a move notice
 
@@ -221,7 +221,7 @@ the community replaces the tombstone.
 A keeper (§4.6.6) MAY keep a **mirror**: it stores every envelope, attachment and structure
 change it can read, and can produce a community archive (§8.6) without the host. Mirroring is a
 per-keeper setting (`PUT /me/devices/{session_id}`, `mirror: [community_id]`); the owner's keeper
-mirrors their communities by default (Q-H9-5). A mirror of a keeper without access to every
+mirrors their communities by default (§8.12). A mirror of a keeper without access to every
 channel is partial (`complete: false`).
 
 #### 8.8.2 Moving without the old host
@@ -257,8 +257,8 @@ in the archive stay shown under the old FID.
 #### 8.9.1 What it holds
 
 A personal archive holds, for the archiving actor: all DMs and group DMs they take part in, in
-full (every participant's envelopes); and the community channels they can read, by their choice
-per community (Q-H9-1). It is private: only the actor reads it on the new provider. It does not
+full (every participant's envelopes); and the full history of the community channels they can
+read, chosen per community, with every community ticked by default (§8.12). It is private: only the actor reads it on the new provider. It does not
 publish anything into the conversations it came from; those stay on their hosts.
 
 #### 8.9.2 Building and importing
@@ -269,7 +269,7 @@ publish anything into the conversations it came from; those stay on their hosts.
    `PUT /archive/segments/{id}/parts/{part}`, then `POST /archive/segments/{id}/commit`. The
    provider verifies per §8.5 rule 5 and the digests, and stores each channel as an **archived
    segment** `{ "segment_id", "origin_host", "origin_channel_id", "kind": "dm" | "group_dm" |
-   "channel" | "imported", "name", "count", "first_ts", "last_ts" }`.
+   "channel", "name", "count", "first_ts", "last_ts" }`.
 3. `GET /archive/segments` lists segments; `GET /archive/segments/{id}/messages?before&limit`
    pages envelopes; `GET /archive/attachments/{id}` serves blobs. Only the owning actor's sessions
    may call them. Archive storage counts against a per-actor archive quota (§7).
@@ -298,7 +298,7 @@ Own messages are not re-signed on import. If the archive's signer has a confirme
 with "sent as <old FID>" on hover. Core §12.5 step 3 describes re-signing data before import;
 re-signing is optional (core §12.2), and an archive holds other authors' messages that only their
 authors could re-sign, so this chapter keeps original signatures (conformant; noted for the core
-authors, §8.13 note).
+authors, §8.12 note).
 
 The core §12.7 export keeps its own `messages.p2mb` (§8.1); a personal archive is placed in the
 same tarball under `harmony-chat/personal.harmony.tar.gz` when the user exports everything.
@@ -320,104 +320,9 @@ same tarball under `harmony-chat/personal.harmony.tar.gz` when the user exports 
 | 410 | `COMMUNITY_MOVED` | The community lives elsewhere. `details`: `host`, `community_id`. |
 | 400 | `ARCHIVE_INVALID` | A signature, digest, count or id check of §8.5–§8.6 failed. `details`: `reason`, `channel_id`?, `id`?. |
 
-### 8.11 Importing history from other apps
+### 8.11 Conformance
 
-#### 8.11.1 Model
-
-An importer turns another app's export into Harmony messages that are **signed by the importing
-actor and marked as imported**. They never carry another app user's identity as an FID, and
-clients never show them as written by a Harmony member. Converters run in the client (desktop,
-CLI) and never upload the source file to any server.
-
-An import goes either into a community (an admin imports a channel's history, for example when
-moving a community from Discord) or into the importer's personal archive (their own DMs and
-group chats from another app).
-
-#### 8.11.2 Generic import schema
-
-Converters produce one JSON document per source export:
-
-```json
-{
-  "context": "harmony-import.v1",
-  "source": { "app": "discord", "format": "discordchatexporter-json", "tool": "DCE 2.43",
-              "exported_at": 1764720000000, "sha256": "<b64u of the source file(s)>" },
-  "participants": [ { "ref": "p1", "source_id": "80351110224678912", "name": "mira",
-                      "display_name": "Mira", "bot": false } ],
-  "conversations": [ { "ref": "c1", "kind": "channel", "source_id": "1234", "name": "general",
-                       "topic": null, "parent": null } ],
-  "messages": [ {
-    "conversation": "c1", "source_id": "5678", "author": "p1", "ts": 1700000000000,
-    "edited_ts": null, "text": "Harmony markdown (§2.9.6)", "reply_to": null,
-    "attachments": [ { "path": "media/abc.png", "name": "abc.png", "mime": "image/png",
-                       "size": 1234 } ],
-    "reactions": [ { "emoji": "👍", "count": 3 } ], "pinned": false,
-    "system": null
-  } ]
-}
-```
-
-`kind` is `channel`, `thread`, `dm` or `group_dm`; `parent` names a channel for threads. `system`
-holds a source system event (`join`, `pin`, `call`, ...) shown as a plain line. Unknown source
-features are dropped; converters SHOULD report what they dropped.
-
-#### 8.11.3 Imported messages
-
-Each source message becomes one envelope `kind: "message"` by the importer's device, whose
-content body (§2.9.2) carries:
-
-```json
-"imported": { "import_id": "01JE...", "app": "discord", "source_id": "5678",
-              "conversation": "1234", "author": { "source_id": "80351110224678912",
-              "name": "mira", "display_name": "Mira" }, "ts": 1700000000000,
-              "edited_ts": null, "reply_to": "5677" }
-```
-
-- The importer posts them with `?import_id=<id>` on the send route; `import_id` is host-visible
-  routing data like `thread_id` (not covered by the outer signature). The inner `imported` block is
-  what clients trust.
-- `mention_hints` MUST be `null`; hosts MUST NOT count unread mentions, send pushes or bump
-  unread counts for envelopes with an `import_id`. Imports do not ping anyone.
-- Reactions are part of the `imported` body as counts (`"reactions"`), not reaction envelopes.
-  Replies point to `source_id`s within the import.
-- Attachments are re-uploaded encrypted (§2.9.4) by the importer.
-- Imports into a community require `MANAGE_CHANNELS` in the target channel; the host exempts
-  import envelopes from slow mode and the per-actor message rate limit and applies an import
-  rate limit instead (§7). An import is started with `POST /channels/{cid}/imports`
-  (`{ "app", "count", "source_sha256" }` → `{ "import_id" }`) and ended with
-  `POST /channels/{cid}/imports/{import_id}/done`. Imports go into channels that have no live
-  messages yet, so imported history comes before live history in id order.
-- Imports into the personal archive use an archived segment of kind `imported`, encrypted with
-  the personal group's history keys (§4.3.7).
-
-Clients render an imported message under the source author's display name, with a neutral avatar
-and the mark "Imported from <app>", show `ts` as its time, and show "imported by <importer> on
-<date>" on hover. They MUST NOT link the source name to a Harmony profile, even when names match
-(Q-H9-6).
-
-#### 8.11.4 What can be verified
-
-| Claim | Verifiable? |
-|---|---|
-| The importer posted this content, unchanged since | Yes: both signatures, like any message. |
-| When it was imported | Yes, to within 5 minutes (`client_ts`, `created_at`). |
-| It came from a given source export | Only against the source file: `source_sha256` is signed in the import start, so anyone holding the file can re-run the converter and compare. |
-| Who wrote it in the other app, and when | No. The source apps sign nothing a Harmony client can check. Clients say so ("Imported; original author not verified"). |
-
-#### 8.11.5 Sources
-
-| Source | Gives | Notes |
-|---|---|---|
-| DiscordChatExporter JSON (`--format Json`, with `--media`) | Whole channels and threads, all authors, attachments, reactions, replies | First target for community moves (Q-H9-7). Exporting with a bot token of the community's own bot is within Discord's terms; a user token is not, and the importer says so. |
-| Discord data package (`messages/c<id>/messages.json`, or `.csv` in older packages) | Only the requester's own messages, per channel and DM, no other authors | First target for personal imports. |
-| Telegram Desktop export (`result.json`) | Chats and groups with all authors, media if selected | Second wave. |
-| Slack workspace export (per-channel daily JSON) | Public channels on free plans; private channels and DMs only on Business+ and Enterprise exports | Second wave. |
-| Matrix (Element "Export chat", JSON) | One room at a time, as decrypted by the exporting client | Second wave; no standard whole-account export exists. |
-| WhatsApp chat export (`.txt`, localised date formats) | One chat, no ids | Later; parsing is locale-dependent. |
-
-### 8.12 Conformance
-
-Ids: `MS-n` server, `MC-n` client, `MI-n` importer (converters and import flow). Implementations
+Ids: `MS-n` server, `MC-n` client. Implementations
 name the id in the test that covers it.
 
 | Id | Setup and action | Expected |
@@ -435,8 +340,6 @@ name the id in the test that covers it.
 | MS-11 | Moved `degradedContinuity` message; the author's home server answers point-in-time validity. | New host resolves it per core §11.4 and emits `message.verification`. |
 | MS-12 | Member without `READ_MESSAGE_HISTORY`, `joined_at` T, after the move. | No envelope before T is served (§3.4). |
 | MS-13 | Personal archive segment requested with another actor's session. | `404 NOT_FOUND`. |
-| MS-14 | Import envelope with `mention_hints` set, or with an `import_id` of another channel. | `400 VALIDATION_FAILED`. |
-| MS-15 | Import of 10 000 messages into a channel with slow mode and members online. | Accepted at the import rate; no mention counts, unread bumps or pushes. |
 | MC-1 | Client receives `community.move` `moved` with a valid notice. | Space list entry's host replaced, FSAT obtained, groups joined, history readable with existing keys, system entry shown. |
 | MC-2 | Notice signed by someone other than the known owner. | Not followed; old entry kept; logged. |
 | MC-3 | Valid notice only via an inbox item (old host gone). | User is asked before the client follows. |
@@ -445,49 +348,25 @@ name the id in the test that covers it.
 | MC-6 | Import a personal archive on a new provider with only the export code (no vault). | All envelopes decrypt and verify; keys added to the new vault. |
 | MC-7 | Archive signer has a confirmed redirect to the importing actor. | Signer's messages shown under the importing actor, "sent as <old FID>" on hover. |
 | MC-8 | Archived envelope whose `channel_id` differs from its segment's `origin_channel_id`. | Not shown (`rejected`). |
-| MC-9 | Render an imported message whose source name equals a member's name. | Source name, neutral avatar, "Imported from <app>", no profile link. |
-| MI-1 | Convert the reference DiscordChatExporter JSON vector. | Generic import document equal to the expected vector (counts, authors, replies, reactions, attachments). |
-| MI-2 | Convert the reference Discord data package vector (JSON and CSV variants). | Only the requester's messages, per conversation. |
-| MI-3 | Run a community import of MI-1's output. | One envelope per message, each with the `imported` block; order by `ts`; `source_sha256` recorded. |
-| MI-4 | Re-run an interrupted import with the same `import_id`. | No duplicates (`client_ref` derived from `import_id` and `source_id`). |
 
-Reference vectors for MI-1 and MI-2 go in `import-vectors/` (task H9-I1).
+### 8.12 Decision record (H9)
 
-### 8.13 Open questions (H9)
+Decided by Henrik on 2026-12-13; the text above is normative.
 
-Each has a recommendation, which the text above assumes; answering "yes" accepts it.
-
-**Q-H9-1. What goes into a personal archive.** Options: (a) only your own messages, as today;
-(b) your DMs and group DMs in full, plus your own messages in communities; (c) (b) plus the full
-history of the community channels you can read, chosen per community. *Recommendation:* (c), with
-all communities ticked by default. You could read all of it anyway (§4.13 "Members"), and "keep
-every word" means the conversation, not half of it. It stays private to you.
-
-**Q-H9-2. Who may move a community.** Options: owner only; owner or any admin with
-`ADMINISTRATOR`. *Recommendation:* owner only, with the sensitive-action confirmation, because a
-move is as drastic as deletion. Admins can still fork from a mirror if the owner is gone (§8.8.2).
-
-**Q-H9-3. What the old host keeps.** *Recommendation:* the old host serves nothing after the move,
-deletes the content after 30 days (so a failed move can still be repeated from it), and keeps the
-redirect for 365 days.
-
-**Q-H9-4. `degradedContinuity` messages in a community move.** Q12 (closed 2026-12-13) says such
-content never leaves its host until resolved. Options: (a) keep that rule, so these messages are
-left behind and lost when the old host goes; (b) move them still marked as unverified, and the new
-host takes over the resolution (core §11.4 allows migrating them). *Recommendation:* (b), for
-community moves only; it changes nothing for re-signing or `messages.p2mb`.
-
-**Q-H9-5. Mirrors.** *Recommendation:* the owner's keeper mirrors the owner's communities by
-default (stored only on the owner's own machine), so a vanished host can be replaced; other
-keepers mirror only when switched on.
-
-**Q-H9-6. Claiming imported messages.** Should a member be able to mark imported messages as
-"this was me"? *Recommendation:* not for air day. Imported messages stay under the source name;
-a self-claim (shown as "claimed by <member>, not verified") can come later.
-
-**Q-H9-7. Sources at air day.** *Recommendation:* DiscordChatExporter JSON (community moves) and
-the Discord data package (personal), both in the desktop app and a CLI; Telegram, Slack and
-Matrix after air.
+- **Q-H9-1 (archive contents):** a personal archive holds DMs and group DMs in full plus the full
+  history of the readable community channels, chosen per community, all ticked by default (§8.9.1).
+- **Q-H9-2 (who moves):** the community owner only, with the sensitive-action confirmation. Admins
+  can fork from a mirror if the owner is gone (§8.7, §8.8.2).
+- **Q-H9-3 (old host):** serves nothing after the move, deletes the content after 30 days, keeps
+  the redirect for 365 days (§8.7.5).
+- **Q-H9-4 (`degradedContinuity`):** moves with a community, still marked as unverified; the new
+  host takes over the resolution (core §11.4). This narrows Q12 and §4.8.1 for community moves
+  only; re-signing batches and `messages.p2mb` are unchanged (§8.7.3).
+- **Q-H9-5 (mirrors):** the owner's keeper mirrors the owner's communities by default; other
+  keepers mirror only when switched on (§8.8.1).
+- **Out of scope:** importing history from other chat apps is not supported (decided 2026-12-13:
+  such importers are flaky). "Keep every word" covers Harmony history only: personal archives,
+  community moves and mirrors.
 
 *Note for the core authors (not a question):* core §12 is actor-centric and has no notion of moving
 a context (a community) between servers; this chapter defines it at the extension level, which
