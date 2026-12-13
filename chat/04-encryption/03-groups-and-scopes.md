@@ -18,7 +18,8 @@ a group). Its entitlement ends when the session is revoked or retired (§5.10.6)
 
 #### 4.3.2 Scope identifier
 
-Every `text` and `announcement` channel belongs to one scope. Two channels with the same scope
+Every `text` and `announcement` channel, and every `voice` channel on a host that implements
+[harmony-voice](../../harmony-voice.md), belongs to one scope. Two channels with the same scope
 id always have the same members. The host computes:
 
 ```

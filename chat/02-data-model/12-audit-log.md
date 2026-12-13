@@ -54,6 +54,7 @@ Actions and their `changes`:
 | `member.ban` | `member` | `{ "delete_messages_seconds" }` |
 | `member.unban` | `member` | |
 | `member.timeout` | `member` | `{ "until": ts? }`; `null` or absent clears the timeout (§2.14) |
+| `voice.mute`, `voice.deafen`, `voice.move`, `voice.disconnect` | `member` | Defined by harmony-voice §2.5 (hosts that implement it). |
 | `invite.create` | `invite` | `{ "channel_id", "max_uses", "expires_at" }` |
 | `invite.revoke` | `invite` | |
 | `message.delete` | `message` | `{ "author": FID }`; recorded only when a member other than the author deletes it |

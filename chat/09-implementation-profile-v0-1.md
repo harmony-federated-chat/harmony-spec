@@ -43,7 +43,7 @@ community is the creator's home server.
 
 | Feature | Reserved now | Planned |
 |---|---|---|
-| Voice, video, screen share | channel type `voice`, bits 18–23 | V1, separate extension; media keys from the MLS exporter (SFrame) |
+| Voice, video, screen share | channel type `voice`, bits 18–23 | specified in the separate [harmony-voice](../harmony-voice.md) extension v0.1 (task V1); media keys from the MLS exporter (SFrame) |
 | Announcement channels and following | channel type `announcement` | later |
 | Threads, forums | | later |
 | Pins, custom emoji, stickers | custom emoji body shape | later |

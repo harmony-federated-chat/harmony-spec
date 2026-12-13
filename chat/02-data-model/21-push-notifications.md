@@ -85,7 +85,8 @@ For a new message the host sends one push to each *device* of each recipient whe
    delivered even inside the window when the previous push was only `message`.
 
 A message in a thread wakes only the members it mentions. Edits, deletions, reactions and
-webhook messages (§2.20) are not pushed in v0.2. The kind `call` is reserved for a later version.
+webhook messages (§2.20) are not pushed in v0.2. The kinds `call` and `call_end` (incoming calls)
+are defined by [harmony-voice](../../harmony-voice.md) §3.5.
 
 #### 2.21.5 The payload
 

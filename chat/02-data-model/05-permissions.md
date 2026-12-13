@@ -29,12 +29,12 @@ Permissions are a 64-bit bitset, encoded as `uint64s`. Bit `n` has value `2^n`.
 | 15 | `MANAGE_NICKNAMES` | community | Change other members' nicknames. |
 | 16 | `MODERATE_REPORTS` | community | Receive and resolve reports (§4.11). |
 | 17 | `VIEW_AUDIT_LOG` | community | (v0.2) Read the audit log (§2.12) and receive `audit.create`. |
-| 18 | `CONNECT` | channel | Reserved for voice. |
-| 19 | `SPEAK` | channel | Reserved for voice. |
-| 20 | `VIDEO` | channel | Reserved for voice (camera and screen share). |
-| 21 | `MUTE_MEMBERS` | channel | Reserved for voice. |
-| 22 | `DEAFEN_MEMBERS` | channel | Reserved for voice. |
-| 23 | `MOVE_MEMBERS` | channel | Reserved for voice. |
+| 18 | `CONNECT` | channel | Join a voice channel (harmony-voice §2.5). |
+| 19 | `SPEAK` | channel | Be audible in a voice channel (harmony-voice §2.5). |
+| 20 | `VIDEO` | channel | Send camera and screen share in a voice channel (harmony-voice §2.5). |
+| 21 | `MUTE_MEMBERS` | channel | Server-mute others in voice (harmony-voice §2.5). |
+| 22 | `DEAFEN_MEMBERS` | channel | Server-deafen others in voice (harmony-voice §2.5). |
+| 23 | `MOVE_MEMBERS` | channel | Move others between voice channels, or disconnect them (harmony-voice §2.5). |
 | 24 | `MANAGE_EXPRESSIONS` | community | (v0.2) Create, rename and delete custom emoji and stickers (§2.16). |
 | 25 | `PIN_MESSAGES` | channel | (v0.2) Pin and unpin messages (§2.17). Members with `MANAGE_MESSAGES` can too. |
 | 26 | `CREATE_THREADS` | channel | (v0.2) Start a thread from a message, or a post in a forum channel (§2.18). |
@@ -50,6 +50,8 @@ Default `@everyone` permissions for a new community:
 = `"17471"` in v0.1. From v0.2 it also has `CREATE_THREADS | SEND_MESSAGES_IN_THREADS`
 = `"201344063"`. A v0.2 host adds these two bits to the `@everyone` role of existing communities
 when it first starts with threads, so that threads work there; admins can remove them again.
+A host that implements harmony-voice also gives `@everyone` `CONNECT | SPEAK | VIDEO` (bits
+18–20), for new communities and, once, for existing ones (harmony-voice §2.1).
 
 In DMs and group DMs every participant has bits 0–7, 10 and 25; the `group_dm` owner can also
 rename it and remove participants. No other permissions apply to DMs.
