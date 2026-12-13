@@ -56,4 +56,4 @@ Error body for every `4xx`/`5xx`:
 | 429 | `SLOWMODE` | (v0.2) The channel's slow mode (§2.13). `details.retry_after`: seconds to wait. Has `Retry-After`. |
 | 403 | `MEMBER_TIMED_OUT` | (v0.2) The member is timed out (§2.14). `details.until`: end of the timeout. |
 | 403 | `AUTOMOD_BLOCKED` | (v0.2) A host auto-moderation rule refused the message (§2.15a). `details.rule`. |
-| 501 | `UNSUPPORTED` | Feature reserved or deferred (e.g. voice channels). |
+| 501 | `UNSUPPORTED` | Feature reserved or deferred (e.g. voice channels on a host without harmony-voice). |

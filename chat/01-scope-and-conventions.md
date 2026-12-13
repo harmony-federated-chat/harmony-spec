@@ -14,9 +14,10 @@ channels. Encryption is meant to be invisible: there are no security keys, no ma
 verification, and no "unable to decrypt" states shown to users.
 
 The extension defines the data model, HTTP routes, gateway events, the MLS integration, key
-backup, limits, and how chat data behaves under core migrations. It does not define voice,
-video or screen sharing (a channel type is reserved, §2.4) and does not change any core
-route or behaviour.
+backup, limits, and how chat data behaves under core migrations. Voice, video and screen sharing
+are defined by the separate [harmony-voice](../harmony-voice.md) extension, which uses the
+`voice` channel type, permission bits 18–23 and the MLS groups defined here. This extension does
+not change any core route or behaviour.
 
 ### 1.2 Namespace
 
