@@ -173,7 +173,7 @@ every audio packet (§4.4); it never decodes audio. A participant is *speaking* 
 and its level stays above -50 dBov in at least 3 of the last 10 packets of the `audio` track
 (about 60 ms of 200 ms), and stops speaking after 400 ms below that. The host emits
 `voice.speaking` (§8.2) with the set of speaking connections of a room when it changes, at most
-5 times a second per room. Clients show the indicator in the channel list and the call view.
+5 times a second per room. Only the room's participants receive it (§12.2 VQ8); their clients show it in the call view and the channel list.
 
 A participant's own client SHOULD show its own indicator from its local microphone level, without
 waiting for the host.
