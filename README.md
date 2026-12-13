@@ -11,7 +11,8 @@ builds on polyproto-core v1.0-beta.16. Specification texts are licensed CC-BY-4.
 ## This repository
 
 The `harmony-chat` extension specification: [harmony-chat.md](harmony-chat.md) is the index; the parts are in
-[chat/](chat/). Part of the [harmony-federated-chat](https://github.com/harmony-federated-chat) organisation.
+[chat/](chat/). The `harmony-voice` extension (voice channels, calls, video and screen sharing) builds on
+it: [harmony-voice.md](harmony-voice.md) is the index; the parts are in [voice/](voice/). Part of the [harmony-federated-chat](https://github.com/harmony-federated-chat) organisation.
 
 - `markdown-vectors.json` holds the test vectors of the Markdown subset (chat spec §2.9.6). The
   [harmony](https://github.com/harmony-federated-chat/harmony) repository keeps a copy at
