@@ -18,9 +18,7 @@ event.
 ### 8.2 Dispatch events
 
 Recipients: "viewers" are devices whose actor can view the channel (for a DM: its accepted
-participants); "room" are the devices connected to the room; "watchers" are the room plus
-viewers who focus the channel's community with the chat `focus` command ([chat §6.5](../chat/06-gateway.md#65-commands)) (for a DM:
-all viewers).
+participants); "room" are the devices connected to the room.
 
 | `t` | Recipients | `data` |
 |---|---|---|
@@ -28,7 +26,7 @@ all viewers).
 | `voice_state.update` | viewers | VoiceState: a join or any change. |
 | `voice_state.remove` | viewers | `{ "channel_id", "connection_id", "fid", "session_id", "reason": "left" \| "replaced" \| "moved" \| "disconnected" \| "timeout" \| "permission" \| "channel_deleted" \| "call_ended" }` |
 | `voice.disconnect` | the participant's device | `{ "channel_id", "connection_id", "reason" (as above, without "left"), "to_channel_id"?: ULID, "by"?: FID }` The host ended the device's connection. |
-| `voice.speaking` | watchers | `{ "channel_id", "speaking": [connection_id], "active": connection_id? }` (§2.6, §4.6) |
+| `voice.speaking` | room | `{ "channel_id", "speaking": [connection_id], "active": connection_id? }` (§2.6, §4.6) |
 | `rtc.offer`, `rtc.answer`, `rtc.candidate` | the participant's device | §4.2 |
 | `rtc.tracks` | the participant's device | §4.3 |
 | `rtc.layers` | the participant's device | §4.5 (optional) |
