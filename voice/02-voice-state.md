@@ -76,8 +76,10 @@ participant *hears* when neither `self_deaf` nor `server_deaf` is set.
 The host MUST enforce `server_mute`, `suppress` and `server_deaf` in the SFU: it forwards no
 audio (`audio` and `screen_audio` tracks) from a participant that has `server_mute` or `suppress`,
 and none to a participant that has `server_deaf`. `self_mute` and `self_deaf` are honoured by the
-client (it stops sending, or stops playing); the SFU additionally forwards no audio from a
-participant with `self_mute`.
+client (it stops sending, or stops playing); the SFU additionally forwards no `audio` track from a
+participant with `self_mute`. `self_mute` silences only the microphone: a participant who mutes
+while sharing a screen with sound keeps sending `screen_audio`, and the SFU keeps forwarding it
+(as in Discord). `server_mute` and `suppress` silence both.
 
 Server mute and deafen are stored per member and community, not per connection: they persist
 across leaves and joins until a moderator clears them, as in Discord. They do not end when the

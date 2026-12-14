@@ -118,7 +118,11 @@ against the sender identity in the SFrame key id (§6.5).
 - The SFU forwards, per receiver and track, the highest layer that is at most the requested one,
   that the sender is currently sending, and that fits the receiver's bandwidth estimate. It
   switches layers only at keyframes, requests a keyframe from the sender (PLI) when it needs one,
-  and sends at most one PLI per layer per second.
+  and sends at most one PLI per layer per second (counting only PLIs actually sent). A sender
+  that pauses (a screen that does not change sends no frames) keeps its forwarded layer: the
+  SFU does not drop a layer for idleness alone. A paused sender SHOULD repeat its last picture
+  at least every 0.5 s, and MUST answer a keyframe request with a keyframe of its last picture
+  without waiting for a new capture.
 - Senders adapt their layers to their uplink estimate; the SFU MAY ask a sender to stop a layer
   nobody receives (by not requesting it). How the sender is told is implementation-defined in
   v0.1 (e.g. RTCP or the `rtc.layers` hint below); a sender that ignores the hint stays
