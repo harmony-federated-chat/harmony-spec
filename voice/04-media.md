@@ -50,7 +50,10 @@ Rules:
 5. The host validates every client offer: at most one `audio`, one `camera`, one `screen` and
    one `screen_audio` send track, codecs of §4.4, the simulcast rules of §4.5, and `VIDEO` for
    video (§2.5). It refuses an offer it cannot accept with Command Error `VALIDATION_FAILED`
-   (`details.reason`), after which the client keeps its previous local description.
+   (`details.reason`), after which the client keeps its previous local description. Every
+   refusal of an `rtc.offer` carries the refused offer's `details.seq`; a client ignores a
+   refusal whose `seq` is not its outstanding offer (a late refusal of an offer it already
+   rolled back under rule 4 must not touch the next one).
 6. The host's SDP uses ICE lite (§5.1) and offers only its own host candidates (§5.1); TURN is
    the client's business (§5.2).
 7. Offers and answers are at most 64 KiB; signalling commands are limited to 50 per 10 seconds per
