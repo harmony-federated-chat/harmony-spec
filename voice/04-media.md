@@ -47,6 +47,14 @@ Rules:
    the host impolite. A host that receives an offer while its own is outstanding ignores it; a
    client that receives an offer while its own is outstanding rolls its own back, answers, and
    offers again afterwards.
+   No offer stays outstanding forever. After a gateway resume or a new gateway connection of
+   the device that keeps its room connection (§4.7), the host sends its outstanding offer again
+   (same `seq` and SDP) with the fresh `rtc.tracks`, and the client drops its own outstanding
+   offer and offers again if it still has changes (an `rtc.answer` for the dropped one is
+   ignored). Both sides give up an offer the other does not answer within 10 seconds: the host
+   makes a new offer (new `seq`) for the same tracks and stops ignoring client offers, the
+   client rolls back and offers again. A refused or unreadable `rtc.answer` leaves the host as
+   if the offer had never been answered: its tracks are offered again.
 5. The host validates every client offer: at most one `audio`, one `camera`, one `screen` and
    one `screen_audio` send track, codecs of §4.4, the simulcast rules of §4.5, and `VIDEO` for
    video (§2.5). It refuses an offer it cannot accept with Command Error `VALIDATION_FAILED`
@@ -141,8 +149,13 @@ of the others.
 ### 4.7 Connection loss and reconnect
 
 - The connection is bound to the device's gateway connection to the host (§2.3). If that gateway
-  connection closes and is not resumed (core §10.5) within 30 seconds, the host ends the
-  connection with reason `timeout`. A resumed gateway connection keeps the room connection.
+  connection closes and the device has no gateway connection again (resumed, core §10.5, or a
+  new one with the same session) within 30 seconds, the host ends the connection with reason
+  `timeout`. A resumed gateway connection, or a new subscription of the same device within that
+  time, keeps the room connection and rebinds it; the host then resends `rtc.tracks`,
+  `voice.speaking` and its outstanding offer (§4.2 rule 4).
+- A connection whose media peer failed for good (an unrecoverable DTLS or ICE error) is ended
+  with reason `timeout` at once, and the host refuses its offers; the client joins again.
 - If ICE disconnects, the client restarts ICE with a new `rtc.offer` (with new ICE credentials);
   the host keeps the connection for 30 seconds without media before it ends it with reason
   `timeout`.
