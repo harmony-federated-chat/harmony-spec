@@ -54,7 +54,9 @@ permission checks and continuity rules of the REST API.
 - `voice.speaking`, `rtc.*` MAY be dropped from a replay: they are stale after a gap. After a
   resume the client restarts ICE (§4.7) if its PeerConnection is not connected, and the host
   sends a fresh `rtc.tracks`, `voice.speaking` and its outstanding `rtc.offer`, if any (same
-  `seq`, §4.2 rule 4), to the resumed device. The client drops its own outstanding offer on a
-  resume or reconnect and offers again if it has changes.
+  `seq` and SDP, §4.2 rule 4), to the resumed device. The client likewise sends its own
+  outstanding offer again unchanged on a resume or reconnect. Either side answers a repeated
+  offer it has answered already with its stored answer, and ignores an answer to an offer that
+  is no longer outstanding.
 - For one connection, `voice_state.update` for a join is sent before any `rtc.tracks` naming it,
   and `rtc.tracks` without a track is sent before the `voice_state.remove` of its source.

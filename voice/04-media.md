@@ -47,14 +47,20 @@ Rules:
    the host impolite. A host that receives an offer while its own is outstanding ignores it; a
    client that receives an offer while its own is outstanding rolls its own back, answers, and
    offers again afterwards.
-   No offer stays outstanding forever. After a gateway resume or a new gateway connection of
-   the device that keeps its room connection (§4.7), the host sends its outstanding offer again
-   (same `seq` and SDP) with the fresh `rtc.tracks`, and the client drops its own outstanding
-   offer and offers again if it still has changes (an `rtc.answer` for the dropped one is
-   ignored). Both sides give up an offer the other does not answer within 10 seconds: the host
-   makes a new offer (new `seq`) for the same tracks and stops ignoring client offers, the
-   client rolls back and offers again. A refused or unreadable `rtc.answer` leaves the host as
-   if the offer had never been answered: its tracks are offered again.
+   No offer stays unanswered forever, and none is given up because of silence: the other side
+   may have applied it, and a new offer would put new `mid`s in its m-lines. An offer that was
+   sent is sent again unchanged (same `seq` and SDP) until it is answered: after a gateway
+   resume or a new gateway connection of the device that keeps its room connection (§4.7; the
+   host sends it after the fresh `rtc.tracks`), and whenever it has not been answered for 10
+   seconds. The host keeps ignoring client offers while its own is outstanding. Duplicates are
+   handled idempotently: a side that receives again an offer it has answered (same `seq`) sends
+   its stored answer again without applying the offer twice; an `rtc.answer` for an offer that
+   is no longer outstanding (a duplicate, or one for an offer already answered) is ignored
+   without an error. An offer is rolled back only when it is refused: a client offer the host
+   ignores or refuses (glare, rule 5), or an answer that says it was not applied. A refused or
+   unreadable `rtc.answer` leaves the host's offer outstanding, to be sent again; a client
+   whose answer was refused answers that offer anew when it comes again. (A host whose media
+   stack cannot keep the offer after a refused answer makes a new offer with a new `seq`.)
 5. The host validates every client offer: at most one `audio`, one `camera`, one `screen` and
    one `screen_audio` send track, codecs of §4.4, the simulcast rules of §4.5, and `VIDEO` for
    video (§2.5). It refuses an offer it cannot accept with Command Error `VALIDATION_FAILED`
