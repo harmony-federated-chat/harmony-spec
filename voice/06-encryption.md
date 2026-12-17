@@ -105,6 +105,13 @@ For a received frame on a track, the receiver:
    `rtc.tracks` named as the track's source (§4.3). On mismatch it drops the frame, and after
    repeated mismatches shows the participant's media as not verified (the SFU swapped streams).
 3. Derives the key from the source's `connection_id` and decrypts. A failure drops the frame.
+4. Checks the frame's CTR against the replay window of that sender key (RFC 9605 §9.3), only
+   after it authenticated. A receiver MUST keep, per sender key (`leaf`, `connection_id`, epoch),
+   the CTRs received: it MUST drop a frame whose CTR was received before, or is 128 or more
+   below the highest CTR received (a window of 128 CTRs, the highest included), and MUST accept
+   a CTR inside the window that was not yet received (reordering). The window starts empty for
+   each epoch, so a new epoch (new key) resets it. A dropped replay is not a verification
+   failure: it MUST NOT count toward "not verified" (step 2).
 
 SFrame with a group key authenticates the group, not the sender (RFC 9605 §9.5): any member of
 the media group could forge a frame for another member's KID. Media is therefore attributed to a
@@ -122,8 +129,10 @@ indicator), and so when each participant speaks; frame sizes and timing of all t
 bitrate audio leaks some speech content through packet sizes, hence the CBR recommendation of
 §4.4); video resolution, frame rate, keyframes and codec; participants' IP addresses and those of
 their TURN allocations; call records (§3.4). The host holds no device in any media group, so it
-cannot derive keys; a malicious host can drop, delay, replay within
-SFrame's replay window, or swap streams, the last of which §6.5 detects.
+cannot derive keys; a malicious host can drop, delay or swap streams, the last of which §6.5
+detects. It cannot replay a frame the receiver already received, nor one older than the replay
+window of §6.5 step 4: the receiver drops it. It can still replay a frame the receiver has not
+received (for instance one it held back), within the window.
 
 ### 6.7 Labels
 
