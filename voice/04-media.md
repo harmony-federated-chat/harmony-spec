@@ -145,7 +145,7 @@ against the sender identity in the SFrame key id (§6.5).
   focused or full screen `f`) and pause tracks that are not visible.
 - The SFU forwards, per receiver and track, the highest layer that is at most the requested one,
   that the sender is currently sending, and that fits the receiver's bandwidth estimate. It
-  switches layers only at keyframes, requests a keyframe from the sender (PLI) when it needs one,
+  switches layers only at keyframes (so the receiver's decoder starts each layer at a keyframe and needs no rewriting of the VP8 PictureID or TL0PICIDX, which the SFU leaves untouched, §4.1), requests a keyframe from the sender (PLI) when it needs one,
   and sends at most one PLI per layer per second (counting only PLIs actually sent). A sender
   that pauses (a screen that does not change sends no frames) keeps its forwarded layer: the
   SFU does not drop a layer for idleness alone. A paused sender SHOULD repeat its last picture

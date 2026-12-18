@@ -129,7 +129,7 @@ indicator), and so when each participant speaks; frame sizes and timing of all t
 bitrate audio leaks some speech content through packet sizes, hence the CBR recommendation of
 §4.4); video resolution, frame rate, keyframes and codec; participants' IP addresses and those of
 their TURN allocations; call records (§3.4). The host holds no device in any media group, so it
-cannot derive keys; a malicious host can drop, delay or swap streams, the last of which §6.5
+cannot derive keys. Limit: every member of a voice channel's scope group (§2.1) can derive that channel's media keys, including members without `CONNECT` and those server-deafened; `CONNECT` and `server_deaf` are enforced only by the SFU's forwarding, not cryptographically, and per-channel keys are not part of v0.1. A malicious host can drop, delay or swap streams, the last of which §6.5
 detects. It cannot replay a frame the receiver already received, nor one older than the replay
 window of §6.5 step 4: the receiver drops it. It can still replay a frame the receiver has not
 received (for instance one it held back), within the window.
@@ -138,7 +138,7 @@ received (for instance one it held back), within the window.
 
 | Item | Value |
 |---|---|
-| MLS exporter label | `harmony-voice.v0 sframe` (context: channel id, 32 bytes) |
+| MLS exporter label | `harmony-voice.v0 sframe` (context: the 26 ASCII bytes of the channel id; output 32 bytes) |
 | HKDF info, sender base key | `harmony-voice.v0 sender` `0x00` uint32 leaf `connection_id` |
 | SFrame cipher suite | `0x0004` `AES_128_GCM_SHA256_128` |
 | KID | `leaf * 256 + (epoch mod 256)` |
