@@ -25,7 +25,7 @@ participants); "room" are the devices connected to the room.
 | `voice.ready` | the subscribing device | `{ "voice_states": [VoiceState], "calls": [Call], "self": VoiceState? }` for every voice channel and DM on this host the device can view. `self` is the device's own connection, if any. |
 | `voice_state.update` | viewers | VoiceState: a join or any change. |
 | `voice_state.remove` | viewers | `{ "channel_id", "connection_id", "fid", "session_id", "reason": "left" \| "replaced" \| "moved" \| "disconnected" \| "timeout" \| "media_failed" \| "permission" \| "channel_deleted" \| "call_ended" }` |
-| `voice.disconnect` | the participant's device | `{ "channel_id", "connection_id", "reason" (as above, without "left"), "to_channel_id"?: ULID, "by"?: FID }` The host ended the device's connection. On `media_failed` (§4.7) the device joins the same room again at once, with a new connection and a new PeerConnection. |
+| `voice.disconnect` | the participant's device | `{ "channel_id", "connection_id", "reason" (as above, without "left"), "to_channel_id"?: ULID, "by"?: FID }` The host ended the device's connection. On `media_failed` (§4.7) the device joins the same room again, with a new connection and a new PeerConnection, after 1, 2 and 4 s; after three within 60 s it gives up. A `media_failed` for a connection no longer the device's is ignored. |
 | `voice.speaking` | room | `{ "channel_id", "speaking": [connection_id], "active": connection_id? }` (§2.6, §4.6) |
 | `rtc.offer`, `rtc.answer`, `rtc.candidate` | the participant's device | §4.2 |
 | `rtc.tracks` | the participant's device | §4.3 |

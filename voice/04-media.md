@@ -57,18 +57,24 @@ Rules:
    its stored answer again without applying the offer twice; an `rtc.answer` for an offer that
    is no longer outstanding (a duplicate, or one for an offer already answered) is ignored
    without an error. An offer is rolled back only when it is refused: a client offer the host
-   ignores or refuses (glare, rule 5), or an answer that says it was not applied. A refused or
-   unreadable `rtc.answer` leaves the host's offer outstanding, to be sent again; its refusal
-   carries `details.seq`, and a client whose answer was refused (that `seq`) answers that
-   offer anew when it comes again.
+   ignores or refuses (glare, rule 5), or an answer that says it was not applied. An
+   `rtc.answer` refused by validation (`VALIDATION_FAILED`: an unreadable SDP, `mid`s that do
+   not match the offer, or an `error` that is not a string) leaves the host's offer
+   outstanding, to be sent again; its refusal carries `details.seq`, and a client whose answer
+   was refused (that `seq`) answers that offer anew when it comes again. An answer that passed
+   validation but that the host's media stack then refuses ends the connection with
+   `media_failed` (below).
    When negotiation cannot converge, the media connection is ended and the client joins anew
    (a new connection and PeerConnection), never patched with a new offer that changes `mid`s:
-   a client that cannot apply a host offer answers it with `rtc.answer` carrying `error` (and
-   the offer's `seq`; the same offer sent again gets the same refusal); the host ends the
-   connection with reason `media_failed` (§4.7) when that `seq` is its outstanding offer, and
-   ignores it otherwise. The host also ends it with `media_failed` when its offer is still
-   unanswered a timeout after its third resend (40 seconds after it was first sent), and when
-   its media stack refuses an answer it had accepted as matching the offer.
+   a client that cannot apply a host offer answers it with `rtc.answer` carrying `error` (a
+   string, no `sdp`, and the offer's `seq`; the same offer sent again gets the same refusal);
+   the host ends the connection with reason `media_failed` (§4.7) when that `seq` is its
+   outstanding offer, and ignores it otherwise. The host also ends it with `media_failed` when
+   its offer is still unanswered a timeout after its third resend (40 seconds after it was
+   first sent), and when its media stack refuses an answer it had accepted as matching the
+   offer. Resends count only while the device has its gateway connection: the resend that
+   follows a resume or a new gateway connection (§4.7) starts the count anew, so the device
+   gets all three after it is back.
 5. The host validates every client offer: at most one `audio`, one `camera`, one `screen` and
    one `screen_audio` send track, codecs of §4.4, the simulcast rules of §4.5, and `VIDEO` for
    video (§2.5). It refuses an offer it cannot accept with Command Error `VALIDATION_FAILED`
@@ -171,9 +177,12 @@ of the others.
   (§4.2 rule 4, §8.4).
 - A connection whose media peer failed for good (an unrecoverable DTLS or ICE error), or whose
   negotiation cannot converge (§4.2 rule 4), is ended with reason `media_failed` at once, and
-  the host refuses its offers; the client joins the same room again at once (a new
-  connection, new PeerConnection and new media keys), without telling the app it was
-  disconnected.
+  the host refuses its offers; the client joins the same room again (a new connection, new
+  PeerConnection and new media keys), without telling the app it was disconnected. It waits 1,
+  2 and 4 seconds before its first, second and third such rejoin of the room; after three
+  within 60 seconds, or when a rejoin fails, it gives up and tells the app the call ended
+  (`media_failed`). A `media_failed` for a connection that is no longer the device's is
+  ignored, and a rejoin the user left meanwhile gives its new connection back.
 - If ICE disconnects, the client restarts ICE with a new `rtc.offer` (with new ICE credentials);
   the host keeps the connection for 30 seconds without media before it ends it with reason
   `timeout`.
