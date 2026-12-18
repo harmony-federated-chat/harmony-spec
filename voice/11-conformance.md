@@ -30,7 +30,7 @@ built from the test names.
 | S-12 | `server_deaf` set on a participant. | The participant receives no audio packets. |
 | S-13 | Mute a member whose highest role is not below the caller's. | `403 ROLE_HIERARCHY`. |
 | S-14 | Move with `MOVE_MEMBERS` to a channel where the target lacks `CONNECT`. | `403 MISSING_PERMISSION`. |
-| S-15 | Move a participant to a channel where it has `CONNECT`. | Target gets `voice.disconnect` reason `moved` with `to_channel_id`; its join there within 10 s succeeds. |
+| S-15 | Move a participant to a channel where it has `CONNECT`. | Target gets `voice.disconnect` reason `moved` with `to_channel_id`; its join there, as a new connection, succeeds. |
 | S-16 | Remove a participant's `VIEW_CHANNEL` by an overwrite. | Within 5 s: `voice.disconnect` reason `permission`. |
 | S-17 | Delete a voice channel with participants. | Each gets `voice.disconnect` reason `channel_deleted`. |
 | S-18 | Close a participant's gateway connection without resuming. | After 30 s (± 2 s): `voice_state.remove` reason `timeout`. |

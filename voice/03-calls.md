@@ -102,7 +102,7 @@ Coalescing ([chat §2.21.4](../chat/02-data-model/21-push-notifications.md#2214-
 { "v": 1, "kind": "call", "channel_id": ULID, "call_id": ULID }
 ```
 
-with `Urgency: high`, `TTL: 60` and `Topic` set to a hash of the call id. When ringing stops for
+with `Urgency: high`, `TTL: 60` and `Topic` set to the first 24 bytes of the SHA-256 of the call id, base64url without padding (32 characters, the most RFC 8030 §5.4 allows). When ringing stops for
 that actor (answered, declined, timeout, cancelled), the host sends each device that got a
 `call` push:
 

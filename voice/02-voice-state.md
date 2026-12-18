@@ -90,15 +90,16 @@ member leaves the community, and are cleared if the member is banned.
 A device joins with `POST /channels/{id}/voice` (§7). The host checks, in this order:
 
 1. The channel is `voice`, `dm` or `group_dm`, else `UNSUPPORTED`.
-2. The device can view the channel; for `voice`, it has `CONNECT` (`MISSING_PERMISSION`,
-   `details.permission: "CONNECT"`); for a DM, the actor is an accepted participant
+2. The device can view the channel; for `voice`, the actor is not timed out in the community and
+   has `CONNECT` (`MISSING_PERMISSION`, `details.permission: "CONNECT"`); for a DM, the actor is an accepted participant
    ([chat §3.3.1](../chat/03-hosting-and-federation.md#33-finding-people-and-dms)) and not blocked by the other participant of a `dm` (`NOT_FOUND`).
 3. The device has a live subscription to the `harmony-voice` gateway service channel on this host
    (`GATEWAY_REQUIRED`, 409). The connection is bound to that gateway connection (§4.7).
 4. The channel has a media group (`GROUP_PENDING`, as in [chat §4.3.4](../chat/04-encryption/03-groups-and-scopes.md#434-creating-a-scope-group)) and the device is in its
    desired set `D(g)` (`NOT_ENTITLED`): an unapproved device cannot join.
 5. The room has fewer than 25 participants (§10), else `LIMIT_REACHED`
-   (`details.limit: "room_participants"`).
+   (`details.limit: "room_participants"`). The actor's own existing connection, which this join
+   replaces, is not counted, so a full room can be rejoined from a second device.
 6. The session is not in the restricted or baseline continuity profile (§9.2).
 
 If the actor already has a connection on this host (in any room, from any device), the host ends
@@ -160,10 +161,11 @@ the owner and `ADMINISTRATOR` follow the chat rules. `server_mute` and `server_d
 for a member who is not connected (`PATCH /communities/{id}/members/{fid}/voice`, §7); they apply
 at the next join.
 
-A move keeps the participant's device and connection to the SFU: the host sends the moved device
-`voice.disconnect` with reason `moved` and `to_channel_id`, and the client joins the target
-channel (§2.3), which the host then accepts without checking `CONNECT` again for 10 seconds. A
-client that does not rejoin within 10 seconds is simply out. Every moderation action writes an
+A move ends the participant's connection (`voice_state.remove`, reason `moved`): the host sends
+the moved device `voice.disconnect` with reason `moved` and `to_channel_id`, and the client then
+joins the target channel with a new connection (§2.3), new `connection_id` and new media keys
+(§6.2). The join checks `CONNECT` like any other; the move already required it in the target. A
+client that does not join stays out. Every moderation action writes an
 audit entry ([chat §2.12](../chat/02-data-model/12-audit-log.md#212-audit-log-v02)) with `target_type` `member` and `action`
 `voice.mute` (`changes`: `{ "server_mute": { "old", "new" } }`), `voice.deafen` (`server_deaf`),
 `voice.move` (`{ "channel_id": { "old", "new" } }`) or `voice.disconnect` (`{ "channel_id" }`).
