@@ -29,7 +29,7 @@ sending device's current one with Command Error `NOT_FOUND`.
 | Command / event | `data` |
 |---|---|
 | `rtc.offer` (both ways) | `{ "connection_id", "sdp": string, "seq": number }` |
-| `rtc.answer` (both ways) | `{ "connection_id", "sdp": string, "seq": number }` (the `seq` of the offer it answers) |
+| `rtc.answer` (both ways) | `{ "connection_id", "sdp": string, "seq": number }` (the `seq` of the offer it answers); from the client also `{ "connection_id", "seq": number, "error": string }`: the client cannot apply that host offer (rule 4) |
 | `rtc.candidate` (both ways) | `{ "connection_id", "candidate": string?, "sdp_mid": string? }` (trickle ICE, RFC 8838; `candidate: null` means end of candidates) |
 
 Rules:
@@ -58,9 +58,17 @@ Rules:
    is no longer outstanding (a duplicate, or one for an offer already answered) is ignored
    without an error. An offer is rolled back only when it is refused: a client offer the host
    ignores or refuses (glare, rule 5), or an answer that says it was not applied. A refused or
-   unreadable `rtc.answer` leaves the host's offer outstanding, to be sent again; a client
-   whose answer was refused answers that offer anew when it comes again. (A host whose media
-   stack cannot keep the offer after a refused answer makes a new offer with a new `seq`.)
+   unreadable `rtc.answer` leaves the host's offer outstanding, to be sent again; its refusal
+   carries `details.seq`, and a client whose answer was refused (that `seq`) answers that
+   offer anew when it comes again.
+   When negotiation cannot converge, the media connection is ended and the client joins anew
+   (a new connection and PeerConnection), never patched with a new offer that changes `mid`s:
+   a client that cannot apply a host offer answers it with `rtc.answer` carrying `error` (and
+   the offer's `seq`; the same offer sent again gets the same refusal); the host ends the
+   connection with reason `media_failed` (§4.7) when that `seq` is its outstanding offer, and
+   ignores it otherwise. The host also ends it with `media_failed` when its offer is still
+   unanswered a timeout after its third resend (40 seconds after it was first sent), and when
+   its media stack refuses an answer it had accepted as matching the offer.
 5. The host validates every client offer: at most one `audio`, one `camera`, one `screen` and
    one `screen_audio` send track, codecs of §4.4, the simulcast rules of §4.5, and `VIDEO` for
    video (§2.5). It refuses an offer it cannot accept with Command Error `VALIDATION_FAILED`
@@ -159,9 +167,13 @@ of the others.
   new one with the same session) within 30 seconds, the host ends the connection with reason
   `timeout`. A resumed gateway connection, or a new subscription of the same device within that
   time, keeps the room connection and rebinds it; the host then resends `rtc.tracks`,
-  `voice.speaking` and its outstanding offer (§4.2 rule 4).
-- A connection whose media peer failed for good (an unrecoverable DTLS or ICE error) is ended
-  with reason `timeout` at once, and the host refuses its offers; the client joins again.
+  `voice.speaking`, its stored answer to the device's last offer and then its outstanding offer
+  (§4.2 rule 4, §8.4).
+- A connection whose media peer failed for good (an unrecoverable DTLS or ICE error), or whose
+  negotiation cannot converge (§4.2 rule 4), is ended with reason `media_failed` at once, and
+  the host refuses its offers; the client joins the same room again at once (a new
+  connection, new PeerConnection and new media keys), without telling the app it was
+  disconnected.
 - If ICE disconnects, the client restarts ICE with a new `rtc.offer` (with new ICE credentials);
   the host keeps the connection for 30 seconds without media before it ends it with reason
   `timeout`.

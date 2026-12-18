@@ -24,8 +24,8 @@ participants); "room" are the devices connected to the room.
 |---|---|---|
 | `voice.ready` | the subscribing device | `{ "voice_states": [VoiceState], "calls": [Call], "self": VoiceState? }` for every voice channel and DM on this host the device can view. `self` is the device's own connection, if any. |
 | `voice_state.update` | viewers | VoiceState: a join or any change. |
-| `voice_state.remove` | viewers | `{ "channel_id", "connection_id", "fid", "session_id", "reason": "left" \| "replaced" \| "moved" \| "disconnected" \| "timeout" \| "permission" \| "channel_deleted" \| "call_ended" }` |
-| `voice.disconnect` | the participant's device | `{ "channel_id", "connection_id", "reason" (as above, without "left"), "to_channel_id"?: ULID, "by"?: FID }` The host ended the device's connection. |
+| `voice_state.remove` | viewers | `{ "channel_id", "connection_id", "fid", "session_id", "reason": "left" \| "replaced" \| "moved" \| "disconnected" \| "timeout" \| "media_failed" \| "permission" \| "channel_deleted" \| "call_ended" }` |
+| `voice.disconnect` | the participant's device | `{ "channel_id", "connection_id", "reason" (as above, without "left"), "to_channel_id"?: ULID, "by"?: FID }` The host ended the device's connection. On `media_failed` (§4.7) the device joins the same room again at once, with a new connection and a new PeerConnection. |
 | `voice.speaking` | room | `{ "channel_id", "speaking": [connection_id], "active": connection_id? }` (§2.6, §4.6) |
 | `rtc.offer`, `rtc.answer`, `rtc.candidate` | the participant's device | §4.2 |
 | `rtc.tracks` | the participant's device | §4.3 |
@@ -54,7 +54,9 @@ permission checks and continuity rules of the REST API.
 - `voice.speaking`, `rtc.*` MAY be dropped from a replay: they are stale after a gap. After a
   resume the client restarts ICE (§4.7) if its PeerConnection is not connected, and the host
   sends a fresh `rtc.tracks`, `voice.speaking` and its outstanding `rtc.offer`, if any (same
-  `seq` and SDP, §4.2 rule 4), to the resumed device. The client likewise sends its own
+  `seq` and SDP, §4.2 rule 4), to the resumed device; before that offer it sends its stored
+  `rtc.answer` to the device's last offer, so a client whose answer was lost completes its own
+  offer instead of rolling it back for the host's. The client likewise sends its own
   outstanding offer again unchanged on a resume or reconnect. Either side answers a repeated
   offer it has answered already with its stored answer, and ignores an answer to an offer that
   is no longer outstanding.
