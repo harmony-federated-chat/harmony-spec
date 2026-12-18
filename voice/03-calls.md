@@ -48,6 +48,10 @@ Joining a DM channel that has no live call (§2.3) starts one. The join body MAY
 other accepted participant into `ringing` and sends `call.ring` (§8.2) to each of their devices
 that has a `harmony-voice` subscription on this host, plus a push (§3.5).
 
+A call never exists without a participant: when the starter's connection has ended before the call
+would be created, no call is created and nobody is rung. An actor who has blocked the one ringing
+is not rung (in a `dm` and a `group_dm`) and is not told.
+
 `call.ring` carries `muted: true` when the rung actor has muted the DM or its notification level
 is `none` ([chat §2.21.3](../chat/02-data-model/21-push-notifications.md#2213-notification-settings)), or has presence `dnd`. Clients show a muted ring silently (a badge
 on the call, no sound, no system notification). Clients without push support still learn about
@@ -55,7 +59,10 @@ rings while connected.
 
 `POST /channels/{id}/call/ring` (§7) rings participants again: with `"fids"` a subset of the
 accepted participants who are not connected, without it all of them. Any connected participant
-may ring. A participant is rung at most once per 10 seconds per call.
+may ring. A participant is rung at most once per 10 seconds per call, and one who has declined
+(§3.3) at most once per 60 seconds. Ringing an actor again moves them out of `declined` and
+`missed` into `ringing`, so that a call record never lists one actor as declined and joined.
+`muted` of `call.ring` and of the `ready` calls (§8.2) is computed the same way.
 
 ### 3.3 Accept, decline, timeout
 

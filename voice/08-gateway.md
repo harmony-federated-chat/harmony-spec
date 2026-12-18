@@ -13,7 +13,8 @@ Clients subscribe with core opcode 8 and service name `harmony-voice` on every h
 dispatches are ignored; unknown commands get `UNSUPPORTED`.
 
 After the Service Channel ACK the server sends `voice.ready` before any other `harmony-voice`
-event.
+event. What happens while the host builds `voice.ready` is not lost: it is sent after it, in order,
+so the client applies the events on top of the snapshot.
 
 ### 8.2 Dispatch events
 
@@ -22,7 +23,7 @@ participants); "room" are the devices connected to the room.
 
 | `t` | Recipients | `data` |
 |---|---|---|
-| `voice.ready` | the subscribing device | `{ "voice_states": [VoiceState], "calls": [Call], "self": VoiceState? }` for every voice channel and DM on this host the device can view. `self` is the device's own connection, if any. |
+| `voice.ready` | the subscribing device | `{ "voice_states": [VoiceState], "calls": [Call], "self": VoiceState? }` for every voice channel and DM on this host the device can view. `self` is the device's own connection, if any. Each Call in `calls` also has `muted`, as `call.ring` carries it for this actor (§3.2), so a ring restored after a reconnect stays silent when it was muted. |
 | `voice_state.update` | viewers | VoiceState: a join or any change. |
 | `voice_state.remove` | viewers | `{ "channel_id", "connection_id", "fid", "session_id", "reason": "left" \| "replaced" \| "moved" \| "disconnected" \| "timeout" \| "media_failed" \| "permission" \| "channel_deleted" \| "call_ended" }` |
 | `voice.disconnect` | the participant's device | `{ "channel_id", "connection_id", "reason" (as above, without "left"), "to_channel_id"?: ULID, "by"?: FID }` The host ended the device's connection. On `media_failed` (§4.7) the device joins the same room again, with a new connection and a new PeerConnection, after 1, 2 and 4 s; after three within 60 s it gives up. A `media_failed` for a connection no longer the device's is ignored. |
