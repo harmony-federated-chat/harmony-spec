@@ -182,7 +182,8 @@ of the others.
   2 and 4 seconds before its first, second and third such rejoin of the room; after three
   within 60 seconds, or when a rejoin fails, it gives up and tells the app the call ended
   (`media_failed`). A `media_failed` for a connection that is no longer the device's is
-  ignored, and a rejoin the user left meanwhile gives its new connection back.
+  ignored, and a rejoin the user superseded meanwhile (left, or joined another room) gives
+  its new connection back.
 - If ICE disconnects, the client restarts ICE with a new `rtc.offer` (with new ICE credentials);
   the host keeps the connection for 30 seconds without media before it ends it with reason
   `timeout`.
