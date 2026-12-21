@@ -61,5 +61,9 @@ permission checks and continuity rules of the REST API.
   outstanding offer again unchanged on a resume or reconnect. Either side answers a repeated
   offer it has answered already with its stored answer, and ignores an answer to an offer that
   is no longer outstanding.
+- A Command Error `RATE_LIMITED` for an `rtc.offer` is a delay, not a refusal: the host names
+  `details.retry_after` (seconds), and the client rolls the offer back and makes the change
+  again after that (10 seconds without it), as often as the host limits, without counting it
+  towards the repeated `UNAVAILABLE` limit.
 - For one connection, `voice_state.update` for a join is sent before any `rtc.tracks` naming it,
   and `rtc.tracks` without a track is sent before the `voice_state.remove` of its source.
