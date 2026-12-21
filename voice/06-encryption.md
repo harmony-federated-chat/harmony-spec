@@ -107,8 +107,10 @@ For a received frame on a track, the receiver:
 3. Derives the key from the source's `connection_id` and decrypts. A failure drops the frame.
 4. Checks the frame's CTR against the replay window of that sender key (RFC 9605 §9.3), only
    after it authenticated. A receiver MUST keep, per sender key (`leaf`, `connection_id`, epoch),
-   the CTRs received: it MUST drop a frame whose CTR was received before, or is 128 or more
-   below the highest CTR received (a window of 128 CTRs, the highest included), and MUST accept
+   the CTRs received: it MUST drop a frame whose CTR was received before, or is 2048 or more
+   below the highest CTR received (a window of 2048 CTRs, the highest included; the counter is
+   shared by all of the sender's tracks and layers, about 250 a second with several of them, so
+   the window is about 8 s), and MUST accept
    a CTR inside the window that was not yet received (reordering). The window starts empty for
    each epoch, so a new epoch (new key) resets it. A dropped replay is not a verification
    failure: it MUST NOT count toward "not verified" (step 2).

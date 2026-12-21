@@ -82,7 +82,7 @@ built from the test names.
 | C-6 | Frame for an epoch the receiver does not have yet. | Receiver fetches commits; does not render garbage. |
 | C-7 | Device kicked from the community during a call. | Its connection ends; frames of later epochs are undecryptable for it. |
 | C-8 | Joining device not yet in the roster. | Client shows "connecting", sends no media until it has the epoch secret. |
-| C-9 | Frame replayed (same CTR twice), one 128 CTRs below the highest, and reordered frames within the window. | Replays and too-old frames dropped, not counted as "not verified"; reordered new frames decrypt; a new epoch starts with an empty window. |
+| C-9 | Frame replayed (same CTR twice), one 2048 CTRs below the highest, a frame 1000 CTRs late (decrypts once), a jump larger than the window, and reordered frames within the window. | Replays and too-old frames dropped, not counted as "not verified"; reordered new frames decrypt; a new epoch starts with an empty window. |
 
 ### 11.2 Key derivation vectors
 
