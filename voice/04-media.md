@@ -189,3 +189,6 @@ of the others.
   `timeout`.
 - After a gateway reconnect that could not resume, the client checks its VoiceState in the new
   `voice.ready`; if it is gone, it joins again (a new connection and new media keys).
+- A client that joins again after a loss, a failed media or a move uses the user's current
+  `self_mute` and `self_deaf`, not those of its first join, and applies a change the user makes
+  meanwhile to the new connection.
