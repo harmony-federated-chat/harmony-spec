@@ -18,6 +18,10 @@ Protected against:
 - **A foreign server impersonating a member.** It cannot produce an ID-Cert for an actor of
   another home server (core §4.1).
 
+- **A host redirecting a channel.** It cannot have a DM encrypted for a community, or a private
+  channel for a public one, by naming another group, nor ask for a DM's old keys on behalf of a
+  community's member (§4.3.9, §4.6.4). It can change a channel's permissions, which members see.
+
 Not protected against:
 
 - **An actively malicious host adding members.** The host is authoritative for community

@@ -187,3 +187,31 @@ purpose, the **DM request key**, which nobody but the recipient's approved devic
   group through the checks of §4.8.
 - **Fallback.** If the recipient has published no request key (an older client), the request
   carries no preview: the recipient sees the sender and "wants to message you".
+
+#### 4.3.9 Which group belongs to a channel
+
+The host names a channel's group (`group_id`). A client MUST NOT rely on that alone. Before it
+encrypts anything for a channel (messages, edits, reactions, content rules, the media keys of
+[harmony-voice](../../harmony-voice.md) §6), and before it answers a history request (§4.6.4), it
+compares the group's `harmony_group` extension (§4.2.3) with the channel:
+
+- `host` is the host the client has the channel from,
+- for a DM: `kind` is `dm` and `channel_id` is the channel,
+- for a community's channel: `kind` is `scope`, `community_id` is the channel's community, and
+  `scope_id` is what the client itself computes (§4.3.2) from the effective overwrites
+  (§2.5.3) it has for the channel. If the channel inherits from a category that the client does
+  not have, the list is a denial of `VIEW_CHANNEL` for `@everyone`.
+
+So a host that wants a channel encrypted for other members has to show other permissions for it.
+
+A mismatch is normal for a moment while permissions change. The client waits, reads the channel
+again, and gives up only when they do not come to fit within about 20 seconds. A host SHOULD send
+`channel.update` for every channel whose `group_id` changed, also for those that inherit from a
+changed category.
+
+**Homes.** The *home* of a group is its host with its community or DM channel:
+`{ "host": "a.example", "community_id": "01JE..." }` or `{ "host": ..., "channel_id": ... }`. A client
+keeps the home of every group it was in for as long as it keeps keys of it, and refuses to join a
+group whose id it knows with another home. The home of a channel is that of the first group with
+which the client wrote in it or read a valid message in it; a channel whose id is known with
+another home (a DM that is now said to be a community's channel) is a mismatch for good.

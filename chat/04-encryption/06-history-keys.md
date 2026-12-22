@@ -40,6 +40,10 @@ them to the vault (§4.9). Each entry:
   "source": "derived", "added_at": 1764720000000 }
 ```
 
+In vault records, and likewise in `device_sync` (§4.6.5), the first entry of each group carries
+the group's `home` (§4.3.9) when the device knows it. A receiver takes it for a group whose home
+it does not know. Older clients omit and ignore it.
+
 `channel_id` `null` means the entry holds `SK(g, e)`; otherwise it holds `CK(channel_id, g, e)`.
 `source` is `derived`, `shared`, `vault` or `device_sync`. Clients look up `CK` first and derive
 it from `SK` when only that is present. Keys are never deleted while the client keeps the
@@ -61,8 +65,9 @@ Devices of the same actor always share all keys with each other (device sync).
 1. A client that needs keys lists the epochs that have content in a channel with
    `GET /channels/{cid}/key-epochs` and compares with its store.
 2. It calls `POST /history/requests` with up to 1000 `(group_id, epoch)` entries for one
-   channel. The host drops entries the actor may not receive (§4.6.3) and returns them as
-   `denied`; it records the rest.
+   channel. The host drops entries the actor may not receive (§4.6.3), and entries whose group
+   is not the DM's or one of the channel's community, and returns them as `denied`; it records
+   the rest.
 3. The host sends `history.request` to up to 3 online candidate devices of the channel's current
    group `R(g_cur)`, preferring keepers, then the requester's own other devices, then devices
    whose leaf joined the group earliest. If no candidate is online, the request waits; whenever
@@ -71,7 +76,12 @@ Devices of the same actor always share all keys with each other (device sync).
 4. A candidate that holds some of the keys sends a `history_share` application message
    (§4.6.5) in the current epoch of `g_cur`, addressed to the requester's device only
    (`recipients`), via `POST /mls/groups/{gid}/messages` with `fulfills` listing the entries it
-   covered. A candidate that holds none ignores the request.
+   covered. A candidate that holds none ignores the request. The candidate MUST check that
+   `g_cur` belongs to the channel (§4.3.9) and that the requester is a member of it, and leaves
+   out every key of a group whose home is not that of `g_cur`. If it does not know the home of a
+   key's group, it shares the key only if it knows the channel's home and that is the one of
+   `g_cur`: `CK` is bound to the channel's id, but another host, or a community's channel, could
+   be given the id of a DM.
 5. The host forwards the share only to the named recipient, marks entries fulfilled, and emits
    `history.update` to the requester. Unfulfilled entries remain pending for other devices.
 6. The requester takes only keys it asked for, and holds a received key as a candidate until an
