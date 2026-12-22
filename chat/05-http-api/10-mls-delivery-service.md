@@ -111,7 +111,7 @@ through core §9.7 status checks (§3.2), so a missed retire call only delays re
 
 | Method, path | Auth | Request → Response |
 |---|---|---|
-| `GET /approvals/{fid}` | none | → `{ "items": [ApprovalStatement \| Revocation] }` the statements of a local actor, oldest first; `NOT_FOUND` for other actors |
+| `GET /approvals/{fid}` | none | → `{ "items": [ApprovalStatement \| Revocation] }` the statements of a local actor from its newest root on, oldest first; `NOT_FOUND` for other actors |
 | `POST /me/approvals` | Own | `{ "statements": [ApprovalStatement \| Revocation], "reset"?: bool }` → `{ "approved": [session_id], "root": b64u }` |
 | `POST /me/approvals/request` | Own | `{ "commitment": b64u, "link_proof"?: b64u }` → `{}`; stored on the caller's device, emits `device.request` |
 | `POST /me/approvals/verify` | Own | `{ "session_id", "stage": "nonce" \| "reveal", "value": b64u }` → `{}`; emits `device.verify` to the actor's devices |
@@ -119,7 +119,10 @@ through core §9.7 status checks (§3.2), so a missed retire call only delays re
 `GET` needs no authentication: members on any server verify the statements themselves
 (§4.2.7). On `POST` the provider MUST check that every statement is for the caller's actor
 (`VALIDATION_FAILED`) and that, evaluated together with the stored ones, each takes effect
-(`SIGNATURE_INVALID` otherwise). A `root` when the actor has one needs `reset: true`
+(`SIGNATURE_INVALID` otherwise). It knows which statement came first, so it evaluates with the stored
+revocations in force as pinned (§4.2.7). It MUST refuse a statement whose `issued_at` is more than
+24 hours ahead of its clock (`VALIDATION_FAILED`), and more than 500 approvals since the newest root
+(`LIMIT_REACHED`). A `root` when the actor has one needs `reset: true`
 (`ALREADY_EXISTS` otherwise). The provider stores all statements of a request or none.
 
 Every `POST /me/approvals` is a sensitive action (core §6.6), whatever `via` says, except for:
@@ -128,12 +131,18 @@ Every `POST /me/approvals` is a sensitive action (core §6.6), whatever `via` sa
 - a `device` statement for the caller's own session, signed by an approved vault approver key;
 - a `device` statement for a session that the provider's own records show was let in by the caller's
   session (device flow, new-device link);
-- a `vault` statement signed by an approved key while the actor has no approved vault approver key,
-  or the first one since the actor's vault was deleted;
-- a revocation that names only the caller's own key, or only keys of sessions that have ended.
+- a `vault` statement signed by an approved key if no approved vault approver key was stored since the
+  actor's vault was made (one can only be made after the one before was deleted), or none at all if
+  there is no vault;
+- a revocation that names no other keys than the caller's own and those of sessions that have ended.
+
+A statement that is stored already is accepted again and changes nothing.
 
 A revocation MUST take an approval away and MUST NOT leave the caller unapproved, unless the caller
-revokes itself (`VALIDATION_FAILED`). The provider refuses more than 50 of them for a root
+revokes itself (`VALIDATION_FAILED`). Without any pins, the statements MUST give the same result as with
+them: a revocation that does not `keep` an earlier one in force would undo it for whoever comes later,
+and is refused with `STALE_APPROVALS`. The client then fetches the statements again and signs a new
+one. The provider refuses more than 50 of them for a root
 (`LIMIT_REACHED`). With storing one it ends the sessions of the revoked device keys, as a sign-out
 does: certificates, devices, the DM request key (§4.3.8) and `device.remove`. If the caller
 revoked itself, its own session ends too. Clients drop statements in the list that they do not know.

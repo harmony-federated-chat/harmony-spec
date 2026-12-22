@@ -322,8 +322,11 @@ also for a DM request key (§4.3.8) and for the actor's own devices:
 **Host.** The provider evaluates the statements of its actors and marks devices approved; a
 host asks the provider of a foreign actor (`GET /approvals/{fid}`, §5.10.7) when the device
 appears, again at most every 10 seconds while it is unapproved and active, every 10 minutes while
-an approved one is active, and when a certificate of the actor is invalidated. Only approved
-devices are in `D(g)` (§4.3.3): unapproved devices get no reconcile lease that adds them, no
+an approved one is active, and when a certificate of the actor is invalidated. If
+the provider does not answer, nothing changes. A host keeps the revocations it accepted and pins them
+like a member does; it ignores approvals dated more than 24 hours ahead of its clock and an answer
+with an older root, and approves no device of an actor with more than 50 revocations in force. Only
+approved devices are in `D(g)` (§4.3.3): unapproved devices get no reconcile lease that adds them, no
 GroupInfo, and their key packages are not handed out. This check does not bind keys (a provider
 could make a certificate with another key for an approved session); members do that.
 
