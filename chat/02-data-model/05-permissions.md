@@ -76,7 +76,9 @@ member has all permissions everywhere and overwrites are skipped.
 | `deny` | uint64s | Only channel-scope bits. `allow & deny` MUST be 0. |
 
 The effective overwrite list of a channel is the parent category's `overwrites` if
-`inherit_overwrites` is `true` and `parent_id` is set, otherwise the channel's own `overwrites`.
+`inherit_overwrites` is `true` and `parent_id` is set, otherwise the channel's own `overwrites`. A
+channel that inherits from a category that does not exist is hidden from everyone but the owner and
+administrators.
 
 #### 2.5.4 Resolution
 
