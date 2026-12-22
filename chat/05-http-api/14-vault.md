@@ -11,7 +11,7 @@ Part of the [harmony-chat specification](../../harmony-chat.md).
 | `POST /vault` | Own | `{ "vault_id": ULID, "wrappers": [Wrapper] }` → 201; 409 `ALREADY_EXISTS` if one exists |
 | `PUT /vault/wrappers/{id}` | Own | Wrapper → Wrapper |
 | `DELETE /vault/wrappers/{id}` | Own | → 204 (the last wrapper cannot be deleted while records exist) |
-| `POST /vault/records` | Own | `{ "records": [Record] }` (≤ 50) → 204 |
+| `POST /vault/records` | Own | `{ "vault_id"?, "records": [Record] }` (≤ 50) → 204. `vault_id` names the vault the records are sealed for; if the actor's vault is another one, `VAULT_REPLACED` and nothing is stored. Clients SHOULD send it, and forget their vault key on `VAULT_REPLACED` or `NOT_FOUND` |
 | `GET /vault/records` | Own | `?after=<id>&limit` (≤ 500) → `{ "items": [Record], "next" }` |
 | `DELETE /vault` | Own, core sensitive action (core §6.6) | → 204 |
 
