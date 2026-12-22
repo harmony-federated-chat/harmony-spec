@@ -11,14 +11,14 @@ The data is described in §2.20. Auth: S is a session token; T is the webhook to
 
 | Method, path | Auth | Request → Response |
 |---|---|---|
-| `GET /communities/{id}/webhooks` | S | → `{ "items": Webhook[] }`. Needs `MANAGE_WEBHOOKS`. |
-| `POST /communities/{id}/webhooks` | S | `{ "channel_id", "name", "avatar_url"? }` → 201 `Webhook` plus `token` and `url`. Needs `MANAGE_WEBHOOKS`. The token is shown only here. |
+| `GET /communities/{id}/webhooks` | S | → `{ "items": Webhook[] }`. Needs `MANAGE_WEBHOOKS`; only webhooks of channels the caller can view. |
+| `POST /communities/{id}/webhooks` | S | `{ "channel_id", "name", "avatar_url"? }` → 201 `Webhook` plus `token` and `url`. Needs `MANAGE_WEBHOOKS` and `VIEW_CHANNEL` on the channel. The token is shown only here. |
 | `PATCH /communities/{id}/webhooks/{wid}` | S | `{ "name"?, "avatar_url"? (null clears) }` → `Webhook`. Needs `MANAGE_WEBHOOKS`. |
 | `DELETE /communities/{id}/webhooks/{wid}` | S | → 204. Needs `MANAGE_WEBHOOKS`. The token stops working at once. |
 | `POST /webhooks/{wid}/{token}` | T | `{ "content", "username"?, "avatar_url"? }` → 201 webhook message (§2.20.2). No session is needed or accepted. |
 
 Errors: `VALIDATION_FAILED` for a bad name, content, `username` (1 to 80 characters) or URL, or
-a channel that is not a text channel of the community; `LIMIT_REACHED` for too many webhooks;
+a channel that is not a text channel of the community or that the caller cannot view; `LIMIT_REACHED` for too many webhooks;
 `MISSING_PERMISSION` without `MANAGE_WEBHOOKS`; `NOT_FOUND` for an unknown webhook or a wrong
 token (the same answer for both); `RATE_LIMITED` (with `retry_after`) over the rate limit of
 §7; `PAYLOAD_TOO_LARGE` over 16 KiB of body.

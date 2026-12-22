@@ -41,6 +41,24 @@ An actor from another server acts in a community with a foreign-server session (
 There is no server-to-server chat protocol. Clients talk to each host directly, and the only
 cross-server calls are the core ID-Cert lookups and status checks the hosts already perform.
 
+#### 3.2.1 Blocking servers in a community
+
+A community has a `federation_policy`, `{ "mode": "open" | "blocklist" | "allowlist",
+"domains": [..] }`, set with `PATCH /communities/{id}` (`MANAGE_COMMUNITY`). Actors of the host are
+never limited by it; the host's own server-wide lists apply first.
+
+A member whose server the policy excludes **keeps the membership**, so that lifting the block
+brings the member back, but is served nothing of the community while it lasts:
+
+- requests are refused with `MISSING_PERMISSION` (MLS group routes answer `NOT_FOUND`);
+- the member is no viewer of any channel: no gateway events of the community, no push
+  notifications, and not shown as present to the others;
+- its devices are not wanted in the community's groups. After a change of the policy the host
+  voids the pending leases of the community, has the excluded devices removed (new keys) and
+  sends `channel.delete` to them, or `channel.create` to members let back in;
+- it is put out of voice channels of the community;
+- `ready` and `GET /me/read-states` leave the community out; they do not fail.
+
 ### 3.3 Finding people and DMs
 
 To start a DM with `bob@other.example`, Alice's client:
