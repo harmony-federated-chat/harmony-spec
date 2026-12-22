@@ -65,11 +65,13 @@ On `mls.reconcile { add, remove, rotate }` the leased device:
    GroupInfo and the Welcome (if any) via `POST /mls/groups/{gid}/commits` with the `lease_id`.
 5. On `COMMIT_CONFLICT`, processes the commit the host has for that epoch and does nothing else
    (the host will lease again if work remains): it merges its pending commit if that is the one,
-   and discards it otherwise. It does the same when the answer is lost, and after a restart
-   before it uses another lease of the group.
+   and discards it otherwise. It does the same when the answer is lost (also an answer of 408:
+   the host's time limit ran out, and it may still store the commit), and after a restart
+   before it uses another lease of the group. If the host does not have a commit whose answer
+   was lost, the device MAY post the same commit again while the lease is live.
 
 The state MUST be stored before a commit of any kind, a new group or an application message is
-sent, and before a Welcome is deleted at the host. A device that restarts with older state would
+sent, and before a Welcome or a received application message is deleted at the host. A device that restarts with older state would
 otherwise lack the group, or use a key and nonce again. A client with a message to send whose
 state turns out to be lost resyncs (§4.4.7) and then sends it.
 
