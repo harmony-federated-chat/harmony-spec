@@ -128,12 +128,13 @@ channel is opened).
 ```
 
 Sent in parts of at most 1000 keys, `vault` only in part 0. Receivers MUST check the sender's
-credential FID equals their own.
+credential FID equals their own, and that the sender is approved (§4.2.7) at the moment they open
+the message. A device clears what it owes the others only when the host has taken the messages.
 
 (v0.2) Part 0 may also carry `"request_key": { "key_id": "01JE...", "public": "<b64u>", "private": "<b64u>" }`, the
 DM request key (§4.3.8). The same object in an application message `{ "type": "request_key",
 "request_key": {...} }` to the personal group distributes a new or rotated key; receivers check
-the sender is a device of their own actor, as for `device_sync`.
+the sender as for `device_sync`.
 
 Because MLS application messages that are routed to one recipient are skipped by other members,
 sending devices MUST NOT send more than 500 targeted application messages in one epoch of a

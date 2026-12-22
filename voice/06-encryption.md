@@ -25,6 +25,10 @@ may actually receive media is enforced by the host (only participants get forwar
 device that is not yet in the group's roster (waiting for its Welcome) can join the room but
 cannot decrypt; its client shows the room as "connecting" until it has the epoch secret.
 
+While the media group is held ([chat §4.2.7](../chat/04-encryption/02-mls-profile.md)), a client
+sends no media and tells the user why. It goes on when the hold ends; in the same epoch it
+continues its frame counter and MUST NOT start it again.
+
 The SFrame cipher suite is `AES_128_GCM_SHA256_128` (`0x0004`, RFC 9605 §4.5). Clients MUST
 support it and MUST NOT use another in v0.1.
 

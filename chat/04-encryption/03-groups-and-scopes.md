@@ -196,11 +196,17 @@ encrypts anything for a channel (messages, edits, reactions, content rules, the 
 compares the group's `harmony_group` extension (§4.2.3) with the channel:
 
 - `host` is the host the client has the channel from,
-- for a DM: `kind` is `dm` and `channel_id` is the channel,
+- for a DM: `kind` is `dm`, `channel_id` is the channel, and every leaf belongs to a participant
+  of the DM (below),
 - for a community's channel: `kind` is `scope`, `community_id` is the channel's community, and
   `scope_id` is what the client itself computes (§4.3.2) from the effective overwrites
   (§2.5.3) it has for the channel. If the channel inherits from a category that the client does
-  not have, the list is a denial of `VIEW_CHANNEL` for `@everyone`.
+  not have, or that is not a category of the same community, the list is a denial of
+  `VIEW_CHANNEL` for `@everyone`. Permission bits that the client cannot read are a mismatch.
+
+A client that marks channels as private MUST take the mark from the same overwrites as the
+`scope_id`, so that it never shows a channel as private while encrypting for everyone, or the
+reverse.
 
 So a host that wants a channel encrypted for other members has to show other permissions for it.
 
@@ -209,9 +215,18 @@ again, and gives up only when they do not come to fit within about 20 seconds. A
 `channel.update` for every channel whose `group_id` changed, also for those that inherit from a
 changed category.
 
+**The people of a DM.** The two participants of a 1:1 DM never change: a client keeps those it saw
+at first use and ignores a later list with others. The participants of a group DM can change; the
+client MUST show each change in the chat, since the host could have made it. A client refuses a
+commit that gives a DM's group a leaf of anyone else. If a tree it joins has one, the group is held
+(§4.2.7): the client encrypts nothing for it, makes no media keys and answers no history request
+until that leaf is gone or its actor is a participant.
+
 **Homes.** The *home* of a group is its host with its community or DM channel:
 `{ "host": "a.example", "community_id": "01JE..." }` or `{ "host": ..., "channel_id": ... }`. A client
 keeps the home of every group it was in for as long as it keeps keys of it, and refuses to join a
 group whose id it knows with another home. The home of a channel is that of the first group with
 which the client wrote in it or read a valid message in it; a channel whose id is known with
-another home (a DM that is now said to be a community's channel) is a mismatch for good.
+another home (a DM that is now said to be a community's channel) is a mismatch for good. The home
+of a group with which nothing was ever written or read gives way to another one, so that a host
+cannot block a group by naming its id first; the home of any other group is never replaced.

@@ -235,12 +235,23 @@ A member MUST also check **every leaf** of a tree it did not see being built, th
 or a GroupInfo. If one is not approved, it MAY join, but the group is **held**: it sends nothing
 in it (commits excepted) until each such device is approved or gone. This is needed when an actor
 started fresh (below) and is alone in a group with their old devices. Leaves in a group are not
-checked again at later epochs.
+checked again at later epochs, except as below.
 
-A device accepts a leaf without approval, once and by name, in two cases only: it was in one of
-the device's groups when the device first ran a version with these checks, or its actor has no
-root and this device has never met the actor (trust on first use, as for a root). A new root of
-the actor ends both, and neither counts for the personal group's messages (§4.3.7).
+A held group sends no content, no application messages and no media: a running call in it stops
+sending and the client says why, and goes on when the hold ends. A group is also held while a leaf
+belongs to a person who may not be in it at all (§4.3.9), approved or not. A device's own leaf that
+is revoked holds the group in the same way.
+
+An update path replaces the keys of a leaf, not its owner: a commit whose update path changes the
+FID, the session or the identity key of the committer's leaf is invalid.
+
+A device accepts a leaf without approval, by name, in two cases only: it was in one of the
+device's groups when the device first ran a version with these checks, or its actor has no root
+(trust on first use, as for a root). Both count only while this device has **never seen a root of
+the actor**. When it sees the first one, it forgets what it accepted for the actor and checks the
+actor's leaves in all its groups again; one that is not approved holds the group. A device does the
+same check once after an update that changes these rules. Neither case counts for the personal
+group's messages (§4.3.7).
 
 Members **pin** the root of each actor they have checked (its fingerprint and `issued_at`):
 
