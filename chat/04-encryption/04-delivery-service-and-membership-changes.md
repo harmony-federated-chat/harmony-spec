@@ -33,6 +33,14 @@ content by the host, §3.4).
 The host batches: it sends a new `mls.reconcile` at most once per 2 seconds per group, and each
 lease lists at most 50 adds and 100 removes.
 
+A device that is still in `R(g)` while its actor is no longer entitled to the group (kicked,
+banned, left, blocked, or no longer able to view the channel) is served nothing of the group until
+the commit that removes it: the host answers `NOT_FOUND` to its reads, refuses its commits of every
+kind and its application messages with `NOT_ENTITLED`, sends it no application messages or history
+requests, and of the `mls.commit` events only the one that removes it (to a blocked member not even
+that one, §3.2.1). This does not cover a device of an entitled actor, such as an unapproved device
+from before device approval (§4.2.7).
+
 #### 4.4.3 Reconciliation commit
 
 On `mls.reconcile { add, remove, rotate }` the leased device:
