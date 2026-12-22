@@ -28,7 +28,9 @@ A webhook belongs to one text channel of a community (not to a DM, a forum or a 
   author's picture and MUST NOT fetch it through anything but its usual image path (it SHOULD
   proxy or skip it where fetching would reveal the user's address).
 - Creating, renaming and deleting needs `MANAGE_WEBHOOKS` (bit 30, §2.5.1; community scope) in
-  the community. Members with it can see all webhooks of the community; others cannot.
+  the community, and `VIEW_CHANNEL` in the webhook's channel. Members with both see the
+  webhook; others cannot: it is left out of the list and of the `webhook.*` events, and changing or
+  deleting it answers `NOT_FOUND`.
 - At most 15 webhooks per channel and 100 per community.
 - The host returns the secret *token* once, when the webhook is created, as part of the
   *execute URL* `{base}/webhooks/{id}/{token}`. The token is 32 random bytes, b64u. The host
