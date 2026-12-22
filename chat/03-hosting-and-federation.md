@@ -55,7 +55,8 @@ brings the member back, but is served nothing of the community while it lasts:
   notifications, and not shown as present to the others;
 - its devices are not wanted in the community's groups. After a change of the policy the host
   voids the pending leases of the community, has the excluded devices removed (new keys) and
-  sends `channel.delete` to them, or `channel.create` to members let back in;
+  sends `channel.delete` to them, or `community.create` (the community as in `ready`) and then
+  `channel.create` to members let back in;
 - it is put out of voice channels of the community;
 - `ready` and `GET /me/read-states` leave the community out; they do not fail.
 

@@ -53,7 +53,7 @@ rule); "members" are devices of community members; "roster" are devices in `R(g)
 
 | `t` | Recipients | `data` |
 |---|---|---|
-| `community.create` | creator's devices; a joining member's devices | `{ "community", "channels", "roles", "me" }` |
+| `community.create` | creator's devices; a joining member's devices; members let back in by a change of the federation policy (§3.2.1) | `{ "community", "channels", "roles", "me" }` |
 | `community.update` | members | Community |
 | `community.remove` | the affected actor's devices | `{ "community_id", "reason": "left" \| "kicked" \| "banned" \| "deleted" }` |
 | `channel.create` | members who can view it | Channel |
