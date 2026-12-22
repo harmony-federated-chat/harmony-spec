@@ -47,6 +47,7 @@ Error body for every `4xx`/`5xx`:
 | 409 | `COMMIT_CONFLICT` | Commit not for the current epoch. `details.current_epoch`. |
 | 409 | `NOT_ENTITLED` | Device is not in `D(g)` (or not in `R(g)`) for the group. |
 | 409 | `ALREADY_EXISTS` | Object exists and cannot be created twice. |
+| 409 | `STALE_APPROVALS` | A revocation does not keep an earlier one: fetch the device statements again (§5.10.7). |
 | 409 | `VAULT_REPLACED` | The key backup named by the request is not the current one (§5.14). |
 | 410 | `INVITE_INVALID` | Invite expired, used up or revoked. |
 | 413 | `PAYLOAD_TOO_LARGE` | |
