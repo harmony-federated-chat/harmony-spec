@@ -108,6 +108,12 @@ Every actor has one personal group on its provider, holding all its devices. It 
 - the vault key to new devices (§4.9),
 - device sync: a device's history keys copied to the actor's new devices (§4.5).
 
+A device accepts a personal group (makes one, joins it, takes a Welcome) only from its own home
+server, with `fid` its own FID, and with leaves of its own actor only; it refuses a commit that
+gives the group a leaf of another actor. It sends `device_sync` and `request_key` (§4.6.5) only
+while **every** leaf is an approved (§4.2.7), unrevoked device of the actor, and otherwise keeps
+them until that is so. It takes neither from a device that is not approved.
+
 Its first device creates it on first login, like §4.3.4 (the provider sends `mls.group_needed`
 with kind `personal`). The event goes to that device's session only, and a client publishes its
 approval root and first key packages before its gateway connection is up; so while the actor

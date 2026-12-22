@@ -141,6 +141,8 @@ A device that lost or corrupted its state for a group (storage cleared, fork det
 a new MLS signature key and credential and joins by external commit with `kind: "resync"`. The
 host accepts it although the session already has a leaf, and puts the old leaf in the next
 lease's removes. History keys the device had are recovered from the vault or its other devices.
+The leaves of the GroupInfo are checked before the old state is dropped. A commit refused for a
+device without approval is no lost state: see §4.2.7.
 
 #### 4.4.8 Periodic update
 
