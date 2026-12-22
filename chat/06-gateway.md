@@ -43,6 +43,14 @@ not close the connection).
 Recipients: "viewers" are devices whose actor can view the channel (respecting the history
 rule); "members" are devices of community members; "roster" are devices in `R(g)`.
 
+A client is connected to several hosts and MUST keep their events apart. An object (community,
+channel, DM, role, thread, group) belongs to the first host that named it, or that the
+provider's space list or the group's home (§4.3.9) names. A client ignores an event, and an entry
+of `ready`, that names an object of another host in any ID field, also when it comes from the
+provider. Events marked *(provider)* below, and `status.update`, count only from the actor's
+provider; `spaces.update` names other hosts' objects by design. `notification_settings.update`
+comes from the host of the community or channel it is for.
+
 #### 6.3.1 Session
 
 | `t` | Recipients | `data` |
