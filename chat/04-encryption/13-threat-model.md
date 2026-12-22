@@ -20,7 +20,11 @@ Protected against:
 
 - **A host redirecting a channel.** It cannot have a DM encrypted for a community, or a private
   channel for a public one, by naming another group, nor ask for a DM's old keys on behalf of a
-  community's member (§4.3.9, §4.6.4). It can change a channel's permissions, which members see.
+  community's member (§4.3.9, §4.6.4). It can change a channel's permissions; the channel then no
+  longer shows as private.
+- **A host adding a person to a DM.** Clients send nothing in a DM's group while someone is in it
+  who is not in the DM (§4.3.9). The people of a 1:1 DM are fixed; a change of a group DM shows in
+  the chat.
 
 Not protected against:
 
@@ -54,7 +58,7 @@ Not protected against:
     group. Members do not encrypt to it (§4.2.7): they stop sending there and tell the user. That
     is a denial of service, and visible. Clients without this check still send.
   - *Members from before approvals.* A device that was in a group when a client first ran with
-    these checks stays accepted there until its actor has a new root.
+    these checks stays accepted there until the client sees the first root of its actor.
   - *Metadata.* The server sees the statements: which sessions approved which.
 - **What the provider and host learn from a DM request (v0.2).**
   - *Recipient's provider.* The item names the sender, the host and the channel, and carries the
