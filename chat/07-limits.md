@@ -32,6 +32,7 @@ configurable ones marked (c).
 | History request entries | 1000 per request, 10 requests per minute per device |
 | Keys per `history_share` / `device_sync` message | 1000 |
 | Targeted application messages per sender per epoch | 500 |
+| Device statements evaluated per actor (§4.2.7) | 500 approvals (c); 50 revocations per root (c), each of at most 32 keys and 500 kept statements |
 | Vault records | 50 per request, 100 000 total per actor |
 | Message sends | 5 per 5 seconds per actor per channel; 50 per 10 seconds per actor per host |
 | Typing | 1 per 5 seconds per actor per channel |

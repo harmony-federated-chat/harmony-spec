@@ -17,4 +17,4 @@ Part of the [harmony-chat specification](../../harmony-chat.md).
 | Vault HKDF salt | `harmony-chat.v0 vault` |
 | Vault PRF salt input | `harmony-chat.v0 vault prf` |
 | HKDF info, vault approver key | `harmony-chat.v0 approval ed25519`, `harmony-chat.v0 approval ml-dsa` |
-| Signed object contexts | `harmony-chat.v0.envelope`, `.content`, `.credential`, `.group`, `.scope`, `.aad`, `.app`, `.vault-record`, `.device-approval` |
+| Signed object contexts | `harmony-chat.v0.envelope`, `.content`, `.credential`, `.group`, `.scope`, `.aad`, `.app`, `.vault-record`, `.device-approval`, `.device-revocation` |

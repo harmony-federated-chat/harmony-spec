@@ -136,6 +136,16 @@ DM request key (§4.3.8). The same object in an application message `{ "type": "
 "request_key": {...} }` to the personal group distributes a new or rotated key; receivers check
 the sender as for `device_sync`.
 
+`revocation` (any member to the group) carries a revocation of the sender's own actor or another's
+(§4.2.7): `{ "type": "revocation", "revocation": {...} }`. It proves itself: the receiver evaluates
+it with the actor's statements and pins it if it is surely in force, whoever sent it.
+
+`vault_key` (between devices of the same actor, personal group only) hands on a new vault key
+(§4.9.3): `{ "type": "vault_key", "vault": { "vault_id", "key" } }`. Receivers check the sender as for
+`device_sync`, and take the key only if its approver key is approved.
+
+A receiver ignores an application message of a `type` it does not know.
+
 Because MLS application messages that are routed to one recipient are skipped by other members,
 sending devices MUST NOT send more than 500 targeted application messages in one epoch of a
 group (the sender ratchet forward distance is 1000). Shares beyond that wait for the next epoch.

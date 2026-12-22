@@ -213,6 +213,48 @@ provider serves them):
 4. A session is approved if a `device` statement (or the root) names its `session_id` with the
    identity key the member checks against (below).
 
+**Revocation.** Ending a session does not take away what its key can sign: whoever has the key of a
+lost device could still approve another one. An approver therefore signs a **revocation**, which is
+served in the same list as the approvals:
+
+```json
+{ "context": "harmony-chat.v0.device-revocation", "fid": "alice@example.org",
+  "root": "<b64u fingerprint of the root key it was made under>",
+  "revoked": ["<b64u fingerprint of a device key or vault approver key>"],
+  "keep": ["<b64u SHA-256 of a statement that stays valid>"],
+  "reason": "signed_out", "signer": "<b64u SHA-256 fingerprint of the signing key>",
+  "issued_at": 1764720000000, "signature": "<b64u hybrid signature>" }
+```
+
+- `revoked`: 1 to 32 keys. They approve nothing more, and are approved no more, under this root.
+- `keep`: at most 500 statements that the revoked keys signed and that stay valid. A statement is
+  named by the SHA-256 of its JCS without `signature`. Everything else those keys signed or will
+  sign is void, whatever its `issued_at`. A client MUST list every statement of the revoked keys
+  that it wants to stay: the approvals of the actor's other devices, its own among them, the
+  `vault` statement in use, and earlier revocations.
+- `reason` is `signed_out` or `lost`. It and `issued_at` are for display only.
+- A key MAY revoke itself (a device that signs out). A revocation never voids itself.
+
+**Evaluation with revocations.** At most 50 revocations are evaluated for a root, counted apart from
+the approvals and only if their `signer` has a chain of approvals; revocations of another root are
+ignored. The root is chosen as above; a revoked root stays the start of the tree.
+
+1. A revocation is **in force** if it counts, or if this device pinned it (below).
+2. A statement (an approval or a revocation) **counts** if a counting statement, or being the root,
+   makes its `signer` an approver, its signature verifies, and every *other* revocation in force
+   that revokes its `signer` lists it in `keep`.
+3. A key is **approved** if a counting statement names it, or it is the root, and no revocation in
+   force revokes it.
+
+Whether a revocation is in force can depend on another one, so this is computed from both sides
+until nothing changes. Start with the pinned revocations as the only ones that *surely* apply. What
+counts if just the sure ones apply *possibly* counts; what counts if all possible ones apply
+*surely* counts; the revocations that surely count are the sure ones of the next round. In the end
+a key is approved if a statement that surely counts names it and no possible revocation revokes it.
+A key that is approved only in the possible result is **disputed**: it is not approved. Two devices
+that revoke each other, and nobody can tell who was first, are both disputed. The result depends
+neither on the order of the statements nor on their dates.
+
 **Verification by members.** A member MUST check approval for every leaf that its group gains:
 key packages it adds (reconciliation, §4.4.3), `Add` proposals and the leaf of an external
 commit (§4.4.5) of others. The leaf's credential is validated as in §4.2.4; the identity key is
@@ -235,7 +277,8 @@ A member MUST also check **every leaf** of a tree it did not see being built, th
 or a GroupInfo. If one is not approved, it MAY join, but the group is **held**: it sends nothing
 in it (commits excepted) until each such device is approved or gone. This is needed when an actor
 started fresh (below) and is alone in a group with their old devices. Leaves in a group are not
-checked again at later epochs, except as below.
+checked again at later epochs, except as below. A device therefore remembers the fingerprint of the
+identity key of each leaf it accepted.
 
 A held group sends no content, no application messages and no media: a running call in it stops
 sending and the client says why, and goes on when the hold ends. A group is also held while a leaf
@@ -252,10 +295,20 @@ device's groups when the device first ran a version with these checks, or its ac
 (trust on first use, as for a root). Both count only while this device has **never seen a root of
 the actor**. When it sees the first one, it forgets what it accepted for the actor and checks the
 actor's leaves in all its groups again; one that is not approved holds the group. A device does the
-same check once after an update that changes these rules. Neither case counts for the personal
+same check once after an update that changes these rules, and whenever it accepts a newer root or a
+new revocation of the actor. That check needs only the statements and the remembered fingerprint,
+so a server that withholds a certificate cannot prevent it. If no fingerprint was remembered (a group
+from before this rule) the certificate is needed; when it is not there after 60 seconds the client
+names the person whose device cannot be checked, and the group stays held. Neither case counts for the personal
 group's messages (§4.3.7).
 
-Members **pin** the root of each actor they have checked (its fingerprint and `issued_at`):
+Members **pin** the root of each actor they have checked (its fingerprint and `issued_at`), and with
+it every revocation that was surely in force (at most 50). Every evaluation uses the pinned ones,
+also for a DM request key (§4.3.8) and for the actor's own devices:
+
+- A pinned revocation is in force from the start, even if the provider no longer serves it. Members
+  so keep the first revocation they accept; a later statement of the revoked key cannot undo it.
+- A newer root clears the pinned revocations. They named the old root.
 
 - A root that is *older* than the pinned one is refused: a provider cannot roll an actor back
   to devices it had reset.
@@ -268,7 +321,8 @@ Members **pin** the root of each actor they have checked (its fingerprint and `i
 
 **Host.** The provider evaluates the statements of its actors and marks devices approved; a
 host asks the provider of a foreign actor (`GET /approvals/{fid}`, §5.10.7) when the device
-appears and again at most every 10 seconds while it is unapproved and active. Only approved
+appears, again at most every 10 seconds while it is unapproved and active, every 10 minutes while
+an approved one is active, and when a certificate of the actor is invalidated. Only approved
 devices are in `D(g)` (§4.3.3): unapproved devices get no reconcile lease that adds them, no
 GroupInfo, and their key packages are not handed out. This check does not bind keys (a provider
 could make a certificate with another key for an approved session); members do that.
@@ -314,6 +368,17 @@ could make a certificate with another key for an approved session); members do t
 - *Starting fresh.* With neither, the user can make the device a new root (`via: reset`,
   `reset: true`, a sensitive action). The actor's other devices are no longer approved, members
   record a reset, and history is only what the vault or other members can give.
+
+**Getting a revocation to others.** A provider can withhold a revocation from those who have not
+pinned it. Therefore the device that signed one sends it as a `revocation` application message
+(§4.6.5) once to every group it is in, also to a held one, since it is public; and a member that
+processes a commit removing a device fetches the statements of that device's actor again.
+
+**Signing out.** A device that signs out revokes itself and keeps all it approved. Signing out another
+device revokes its key; if the user says it is lost, stolen or not theirs, the backup key is
+replaced as well (§4.9.3). If the provider refuses the revocation (an older server), the client says so and
+offers to start fresh. The next revocation a device signs also names the keys of approved sessions
+that ended without one.
 
 **Migration.** Devices that existed before approvals are kept in the groups they are in (the
 provider marks them `legacy`) but added to no new group. The first upgraded device of an actor

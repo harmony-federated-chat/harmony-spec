@@ -70,6 +70,18 @@ Not protected against:
   - *Members from before approvals.* A device that was in a group when a client first ran with
     these checks stays accepted there until the client sees the first root of its actor.
   - *Metadata.* The server sees the statements: which sessions approved which.
+- **A lost or stolen device.** A signed revocation takes away what its key can approve, with every
+  member that has it, and replacing the backup key takes away what its copy of `VK` can. What stays:
+  - *With a cooperating server.* Whoever has a device's key **and** the home server can revoke the
+    user's other devices, make them disputed or start fresh. Contacts that already have the user's
+    revocation keep it; those the attacker reaches first follow the attacker. It is not silent: the
+    user's devices are signed out, or sending stops with the user's name.
+  - *Withholding.* A contact, or a contact's new device, that nobody gave the revocation believes
+    the old statements.
+  - *Vault key and session.* Whoever has `VK` and a signed-in session can approve that session. That
+    is how recovery works.
+  - *The past.* What the device could read, downloaded backup records included, stays readable to
+    whoever has it. A session that ended by itself keeps its key's power until the next revocation.
 - **What the provider and host learn from a DM request (v0.2).**
   - *Recipient's provider.* The item names the sender, the host and the channel, and carries the
     sealed first message. It cannot open it (the private key is shared only among the

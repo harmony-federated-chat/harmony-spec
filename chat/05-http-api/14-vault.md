@@ -15,5 +15,8 @@ Part of the [harmony-chat specification](../../harmony-chat.md).
 | `GET /vault/records` | Own | `?after=<id>&limit` (≤ 500) → `{ "items": [Record], "next" }` |
 | `DELETE /vault` | Own, core sensitive action (core §6.6) | → 204 |
 
+When a revocation (§4.2.7) names the approver key of the actor's vault, the vault is **frozen**:
+`POST /vault/records` answers `VAULT_REPLACED`, while its records and wrappers can still be read.
+
 Creating and replacing wrappers is not a sensitive action (wrappers only add ways to unlock a
 key the caller already holds). Deleting the vault is.
