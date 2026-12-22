@@ -74,9 +74,21 @@ Devices of the same actor always share all keys with each other (device sync).
    covered. A candidate that holds none ignores the request.
 5. The host forwards the share only to the named recipient, marks entries fulfilled, and emits
    `history.update` to the requester. Unfulfilled entries remain pending for other devices.
-6. The requester verifies each received key by decrypting at least one envelope of that
-   `(c, g, e)` before marking it confirmed. A key that fails is discarded, the entry is
-   re-requested, and the sharing device is excluded for that entry.
+6. The requester takes only keys it asked for, and holds a received key as a candidate until an
+   envelope of that `(c, g, e)` decrypted with it and passed every check of §4.8 and §4.10.
+   Until then it does not share, sync or back it up.
+
+A stored key can be wrong, and a member can send a false one, so a client MAY hold several keys
+for one `(c, g, e)` and MUST NOT remove a confirmed key because another one decrypted
+something. It tries all of them. It bounds the candidates it keeps from other members. When none
+opens an envelope:
+
+- If it holds the key it derived from its own membership in that epoch, the envelope is invalid.
+- Otherwise it requests the entry again, with growing pauses (a minute to an hour). When a device
+  answers with a key the client already had, that envelope is no reason for another request.
+
+Clients encrypt only with the key exported from their own group in its current epoch, never with a
+stored one, and not while the host's answer to an external join is unknown (§4.4.5).
 
 Clients request automatically: on joining a community, all key epochs of channels they can
 read (newest first); when opening a channel, the epochs of the loaded page first.
