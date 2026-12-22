@@ -21,7 +21,7 @@ Protected against:
 - **A host redirecting a channel.** It cannot have a DM encrypted for a community, or a private
   channel for a public one, by naming another group, nor ask for a DM's old keys on behalf of a
   community's member (§4.3.9, §4.6.4). It can change a channel's permissions; the channel then no
-  longer shows as private.
+  longer shows as private, and what was written while it did is not sent (§4.3.9).
 - **A host adding a person to a DM.** Clients send nothing in a DM's group while someone is in it
   who is not in the DM (§4.3.9). The people of a 1:1 DM are fixed; a change of a group DM shows in
   the chat.
@@ -38,6 +38,11 @@ Not protected against:
   with it. The host can give such a member a role that opens private channels, or show different
   lists to different people. E2EE in communities therefore protects mainly against passive
   hosts and breaches, and against hosts that are unwilling to be caught.
+- **A member in a private channel's group without permission.** A host can put a device of a listed
+  member into the group of a private channel that this member may not see, and they can then read
+  it. Clients check that everyone in the group is a member of the community, not that they may see
+  the channel, and nothing shows it yet: they are in the community's member list, but no list says
+  who can read this channel. Unlike a role, this leaves no trace in the permissions.
 - **A malicious home server against its own users, partly.** It can issue a session for one
   of its users (forge a session) but not an approval (§4.2.7): the session gets no keys until
   one of the user's devices approves it, and the user sees the new-sign-in notice on every

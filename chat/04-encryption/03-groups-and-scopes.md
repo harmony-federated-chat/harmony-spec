@@ -201,12 +201,21 @@ compares the group's `harmony_group` extension (§4.2.3) with the channel:
 - for a community's channel: `kind` is `scope`, `community_id` is the channel's community, and
   `scope_id` is what the client itself computes (§4.3.2) from the effective overwrites
   (§2.5.3) it has for the channel. If the channel inherits from a category that the client does
-  not have, or that is not a category of the same community, the list is a denial of
-  `VIEW_CHANNEL` for `@everyone`. Permission bits that the client cannot read are a mismatch.
+  not have, the list is a denial of `VIEW_CHANNEL` for `@everyone`. If its parent is something
+  else than a category of the same community, or if there are permission bits that the client
+  cannot read, that is a mismatch: nothing is encrypted for the channel, and it is not shown as
+  private.
 
 A client that marks channels as private MUST take the mark from the same overwrites as the
 `scope_id`, so that it never shows a channel as private while encrypting for everyone, or the
-reverse.
+reverse. When the client reads a channel again, for whatever reason, and finds that it is no longer
+private or that its scope is another one, the application MUST be told, also without a
+`channel.update` from the host.
+
+**A private channel that is opened.** A message, an edit or a reaction that the user began while the
+channel was private MUST NOT be encrypted for a channel that is public by then. The client sends
+nothing, says so, and keeps the text; whoever sends it again does so knowingly. A call in the
+channel sends no media until the application has taken the news, and then goes on.
 
 So a host that wants a channel encrypted for other members has to show other permissions for it.
 
@@ -217,10 +226,15 @@ changed category.
 
 **The people of a DM.** The two participants of a 1:1 DM never change: a client keeps those it saw
 at first use and ignores a later list with others. The participants of a group DM can change; the
-client MUST show each change in the chat, since the host could have made it. A client refuses a
+client MUST show each change in the chat, since the host could have made it. A list of a group DM
+MUST name everyone in it, with those who have not accepted yet in `pending_recipients` (§3.3.1),
+who belong to the DM like the others. A client ignores a list of a group DM without that field:
+older hosts leave them out there. A client refuses a
 commit that gives a DM's group a leaf of anyone else. If a tree it joins has one, the group is held
 (§4.2.7): the client encrypts nothing for it, makes no media keys and answers no history request
-until that leaf is gone or its actor is a participant.
+until that leaf is gone or its actor is a participant. Someone who just left a group DM still has
+leaves for a moment: as in §4.3.10 the client sends nothing meanwhile, and says nothing for about
+10 seconds after the host dropped them.
 
 **The people of a community.** See §4.3.10.
 
@@ -256,11 +270,20 @@ with the member list for many (and then one by one about those the list leaves o
 A commit that adds a person who is not known is **not** refused: it may arrive before `member.add`.
 A held group goes on processing and making commits, so that the person can be removed.
 
-**Someone who leaves or is kicked** has leaves in the groups until a member's commit removes them.
+**Groups in use.** When the permissions of a channel change, it gets another group (§4.3.2). The old
+one stays as it is, and the host has nobody removed from it. A group is *in use* while a channel of
+the community names it. Only those count for the member list and for what the user is told below.
+The comparison above is made in every group, at every use.
+
+**Someone who leaves or is kicked** has leaves in the groups in use until a member's commit removes
+them.
 Until then the group is held like any other. As this normally takes less than a second, the client
 waits and says nothing for about 10 seconds; after that it tells the user who it is. There is no
 exception beyond that: a host could otherwise name a person for a moment and keep them in secret.
 
-**The member list a client shows** is the host's list and everyone with a leaf in a group of the
-community that the client is in, whatever the host says about them. A person who left is shown until
-their leaves are gone.
+**A call** in a held group goes on as soon as nothing holds the group any more, whichever way the
+client heard about the person or got the missing certificate.
+
+**The member list a client shows** is the host's list and everyone with a leaf in a group in use
+that the client is in, whatever the host says about them. A person who left is shown until their
+leaves in those groups are gone.
