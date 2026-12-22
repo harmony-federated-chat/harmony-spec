@@ -222,6 +222,8 @@ commit that gives a DM's group a leaf of anyone else. If a tree it joins has one
 (§4.2.7): the client encrypts nothing for it, makes no media keys and answers no history request
 until that leaf is gone or its actor is a participant.
 
+**The people of a community.** See §4.3.10.
+
 **Homes.** The *home* of a group is its host with its community or DM channel:
 `{ "host": "a.example", "community_id": "01JE..." }` or `{ "host": ..., "channel_id": ... }`. A client
 keeps the home of every group it was in for as long as it keeps keys of it, and refuses to join a
@@ -230,3 +232,35 @@ which the client wrote in it or read a valid message in it; a channel whose id i
 another home (a DM that is now said to be a community's channel) is a mismatch for good. The home
 of a group with which nothing was ever written or read gives way to another one, so that a host
 cannot block a group by naming its id first; the home of any other group is never replaced.
+
+#### 4.3.10 No hidden members of a community
+
+Everyone who can decrypt a community's chats is visible to its members. The host decides who is a
+member, but it cannot add someone in secret.
+
+**Known members.** A client keeps, for each community, the people the host named as members: in the
+member list, in `member.add` or `member.update`, or as the answer to
+`GET /communities/{id}/members/{fid}`. `member.remove` and the answer "not found" take a person out.
+The client stores this, so that it asks nothing again after a restart.
+
+**Before anything is sent** in a group of the community, the client compares the FIDs of all leaves
+with the known members. It asks the host about each person it does not know: one by one for a few,
+with the member list for many (and then one by one about those the list leaves out).
+
+- *The host names the person:* they are a known member.
+- *"Not found":* the group is held (§4.2.7) until the person's leaves are gone or the host names
+  them.
+- *No answer* (a network error, a 5xx): nothing is sent, and that is an ordinary error that can be
+  tried again. The client does not say that anyone is hidden.
+
+A commit that adds a person who is not known is **not** refused: it may arrive before `member.add`.
+A held group goes on processing and making commits, so that the person can be removed.
+
+**Someone who leaves or is kicked** has leaves in the groups until a member's commit removes them.
+Until then the group is held like any other. As this normally takes less than a second, the client
+waits and says nothing for about 10 seconds; after that it tells the user who it is. There is no
+exception beyond that: a host could otherwise name a person for a moment and keep them in secret.
+
+**The member list a client shows** is the host's list and everyone with a leaf in a group of the
+community that the client is in, whatever the host says about them. A person who left is shown until
+their leaves are gone.
