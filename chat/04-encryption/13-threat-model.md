@@ -41,8 +41,9 @@ Not protected against:
 - **A member in a private channel's group without permission.** A host can put a device of a listed
   member into the group of a private channel that this member may not see, and they can then read
   it. Clients check that everyone in the group is a member of the community, not that they may see
-  the channel, and nothing shows it yet: they are in the community's member list, but no list says
-  who can read this channel. Unlike a role, this leaves no trace in the permissions.
+  the channel. An application SHOULD therefore show who is in a private channel's group, taken
+  from the group and not from the host's permissions, so that users can see such a member. Unlike
+  a role, this leaves no trace in the permissions.
 - **A malicious home server against its own users, partly.** It can issue a session for one
   of its users (forge a session) but not an approval (§4.2.7): the session gets no keys until
   one of the user's devices approves it, and the user sees the new-sign-in notice on every
