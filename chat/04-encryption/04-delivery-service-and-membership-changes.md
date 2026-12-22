@@ -25,10 +25,18 @@ the device that caused the change, then the device with the most recent activity
 id valid for 30 seconds. Commits that carry a `lease_id` are expected; commits without a lease
 (external joins, self updates) are allowed but may conflict and are retried by their sender.
 
-If the lease expires without a commit, the host leases another device. If no device of `R(g)`
+If the lease expires without a commit, the host leases another device: a device that let a lease
+of the group expire is asked after all others, until it commits to the group. If no device of `R(g)`
 is online, changes wait; pending adds of devices that come online are handled by their own
 external join (§4.4.5), and pending removes wait (removed devices are already cut off from
 content by the host, §3.4).
+
+When a device connects (after `ready`), the host sends it again the `mls.reconcile` and
+`mls.group_needed` of the leases it still holds, those neither used nor expired whose group is
+still at the lease's epoch, with the same `lease_id` and `expires_at`: a page that was reloaded or
+an app that was restarted lost them. A device may therefore get a lease twice. This gives it
+nothing more: a lease can be used once, for one epoch, and the host checks the commit against
+`D(g)` when it arrives (§4.4.4). Holders that are not served any more (below) are sent none.
 
 The host batches: it sends a new `mls.reconcile` at most once per 2 seconds per group, and each
 lease lists at most 50 adds and 100 removes.
@@ -53,10 +61,17 @@ On `mls.reconcile { add, remove, rotate }` the leased device:
 3. Creates one commit with `Add` proposals for the valid key packages and `Remove` proposals for
    the listed leaves, with an update path. If `rotate` is `true` and there is nothing to add or
    remove, it creates an empty commit with an update path.
-4. Uploads it with the new GroupInfo and the Welcome (if any) via
-   `POST /mls/groups/{gid}/commits` with the `lease_id`.
-5. On `COMMIT_CONFLICT`, discards its pending commit, processes the winning commit and does
-   nothing else (the host will lease again if work remains).
+4. Stores its state with the pending commit durably, then uploads the commit with the new
+   GroupInfo and the Welcome (if any) via `POST /mls/groups/{gid}/commits` with the `lease_id`.
+5. On `COMMIT_CONFLICT`, processes the commit the host has for that epoch and does nothing else
+   (the host will lease again if work remains): it merges its pending commit if that is the one,
+   and discards it otherwise. It does the same when the answer is lost, and after a restart
+   before it uses another lease of the group.
+
+The state MUST be stored before a commit of any kind, a new group or an application message is
+sent, and before a Welcome is deleted at the host. A device that restarts with older state would
+otherwise lack the group, or use a key and nonce again. A client with a message to send whose
+state turns out to be lost resyncs (§4.4.7) and then sends it.
 
 The committing client MUST check that every leaf it removes is listed in the lease, and that
 every device it adds is listed in the lease and has a valid credential. It cannot verify the
@@ -80,7 +95,8 @@ On `POST /mls/groups/{gid}/commits` the host MUST:
    - No disallowed proposal types (§4.2.2).
 5. Check the uploaded GroupInfo is for the new epoch and contains the ratchet tree.
 6. Atomically store the commit, GroupInfo and Welcome, advance the epoch, and emit `mls.commit`
-   to all devices of the old and new roster and `mls.welcome` to each added device.
+   to all devices of the old and new roster and `mls.welcome` to each added device. The host does
+   this also when the committer's connection is gone by then.
 
 #### 4.4.5 External joins
 
@@ -109,6 +125,13 @@ the next lease's removes.
 
 Leaving: the leaving client calls the leave route (§5.4, §5.6); the host removes the actor's
 devices from `D(g)` and reconciles. MLS SelfRemove is not used in v0.1 (Q9).
+
+A device that was removed and is added again still has the old group. It takes the Welcome when it
+is for a later epoch than that group, and drops the old group only after the Welcome passed every
+check: it opens with a key package of the device, its group, epoch and `harmony_group` extension
+are those the host names, and all leaves are valid (§4.2.4). A Welcome that fails changes nothing;
+the device then joins by external commit if it is not at the Welcome's epoch otherwise. History
+keys are kept in any case.
 
 #### 4.4.7 Lost state and resync
 
