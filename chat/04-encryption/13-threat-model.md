@@ -25,14 +25,18 @@ Protected against:
 - **A host adding a person to a DM.** Clients send nothing in a DM's group while someone is in it
   who is not in the DM (§4.3.9). The people of a 1:1 DM are fixed; a change of a group DM shows in
   the chat.
+- **A host adding a hidden person to a community.** Whoever can decrypt a community's chats is
+  shown in the member list, even if the host leaves them out of its own. While the host says that
+  such a person is no member, clients send nothing in the group and say who it is (§4.3.10).
 
 Not protected against:
 
 - **An actively malicious host adding members.** The host is authoritative for community
   membership, roles and permissions. It can add an actor it controls (e.g. an account on its own
   domain) to a community, and member clients will add that actor's devices. Such a member is
-  visible in the member list and the "joined" notice, and it receives only history keys that
-  online devices share with it. E2EE in communities therefore protects mainly against passive
+  visible in the member list (§4.3.10), and it receives only history keys that online devices share
+  with it. The host can give such a member a role that opens private channels, or show different
+  lists to different people. E2EE in communities therefore protects mainly against passive
   hosts and breaches, and against hosts that are unwilling to be caught.
 - **A malicious home server against its own users, partly.** It can issue a session for one
   of its users (forge a session) but not an approval (§4.2.7): the session gets no keys until

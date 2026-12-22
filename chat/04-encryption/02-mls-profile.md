@@ -239,8 +239,9 @@ checked again at later epochs, except as below.
 
 A held group sends no content, no application messages and no media: a running call in it stops
 sending and the client says why, and goes on when the hold ends. A group is also held while a leaf
-belongs to a person who may not be in it at all (§4.3.9), approved or not. A device's own leaf that
-is revoked holds the group in the same way.
+belongs to a person who may not be in it at all, approved or not: in a DM's group someone who is
+not in the DM (§4.3.9), in a community's group someone who is not a member (§4.3.10). A device's own
+leaf that is revoked holds the group in the same way.
 
 An update path replaces the keys of a leaf, not its owner: a commit whose update path changes the
 FID, the session or the identity key of the committer's leaf is invalid.
