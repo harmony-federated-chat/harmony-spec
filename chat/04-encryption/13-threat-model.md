@@ -46,6 +46,11 @@ Not protected against:
     by the identity provider, which a malicious server runs.
   - *Hiding devices.* The server can withhold statements or `device.add`; that keeps devices out
     (denial of service) but cannot add one.
+  - *Slipping a device in.* A server that is also the host can put a session it made into a
+    group. Members do not encrypt to it (§4.2.7): they stop sending there and tell the user. That
+    is a denial of service, and visible. Clients without this check still send.
+  - *Members from before approvals.* A device that was in a group when a client first ran with
+    these checks stays accepted there until its actor has a new root.
   - *Metadata.* The server sees the statements: which sessions approved which.
 - **What the provider and host learn from a DM request (v0.2).**
   - *Recipient's provider.* The item names the sender, the host and the channel, and carries the

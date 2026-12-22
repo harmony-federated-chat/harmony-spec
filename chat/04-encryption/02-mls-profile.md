@@ -217,14 +217,38 @@ provider serves them):
 key packages it adds (reconciliation, §4.4.3), `Add` proposals and the leaf of an external
 commit (§4.4.5) of others. The leaf's credential is validated as in §4.2.4; the identity key is
 the public key of the credential's `cert`; the session must be approved with exactly that key.
-If not, the member skips the device (it adds the rest of the lease) or rejects the commit, and
-treats it like an invalid commit (§4.4.7). Leaves already in a group are not re-checked; a
-Welcome's or GroupInfo's tree is taken as it is (the device that made it checked it).
+If not, the member skips the device (it adds the rest of the lease) or **refuses** the commit:
+
+- It stays at its epoch, sends no content and no application message in the group, and tells the
+  user which device of whom is the reason. It MUST NOT resync (§4.4.7) into a tree that holds the
+  device: that would let it in.
+- It tries again: when the device is approved, the commit is processed; when every leaf of the
+  current GroupInfo is approved, the member joins by external commit (`kind: "resync"`).
+- If all members refused, none is at the group's epoch to remove the device. A member that gets a
+  lease (§4.4.3) that removes the refused device MAY therefore join with the device inside, held
+  as below, to commit the removal.
+
+A certificate or an approval that is not there yet is *pending*, not refused: the member tries
+again and never skips the check.
+
+A member MUST also check **every leaf** of a tree it did not see being built, that of a Welcome
+or a GroupInfo. If one is not approved, it MAY join, but the group is **held**: it sends nothing
+in it (commits excepted) until each such device is approved or gone. This is needed when an actor
+started fresh (below) and is alone in a group with their old devices. Leaves in a group are not
+checked again at later epochs.
+
+A device accepts a leaf without approval, once and by name, in two cases only: it was in one of
+the device's groups when the device first ran a version with these checks, or its actor has no
+root and this device has never met the actor (trust on first use, as for a root). A new root of
+the actor ends both, and neither counts for the personal group's messages (§4.3.7).
 
 Members **pin** the root of each actor they have checked (its fingerprint and `issued_at`):
 
 - A root that is *older* than the pinned one is refused: a provider cannot roll an actor back
   to devices it had reset.
+- An answer **without a root** for an actor whose root was pinned is refused as well. A device that
+  has seen a root of its own actor treats such an answer as "waiting for approval" and MUST NOT
+  publish a root by itself again.
 - A root that is *newer* is accepted as a **reset** and recorded; clients show "alice@… signed
   out all her devices and started fresh" in the contact's DMs and profile (like a safety number
   change). The actor's own devices that are no longer approved show the waiting screen.
@@ -281,5 +305,7 @@ could make a certificate with another key for an approved session); members do t
 **Migration.** Devices that existed before approvals are kept in the groups they are in (the
 provider marks them `legacy`) but added to no new group. The first upgraded device of an actor
 without a root publishes a root (`via: migration`) and a `device` statement for every other
-device of the actor in its personal group (§4.3.7), whose keys it validates as for any leaf.
-Legacy devices outside the personal group wait for approval like new ones.
+device of the actor that was in its personal group (§4.3.7) before it was upgraded, whose keys it
+validates as for any leaf. It does so once: never after it has seen a root of its actor. Legacy
+devices outside the personal group wait for approval like new ones; once the actor has an approved
+device, the host has them removed from the groups they were kept in.
