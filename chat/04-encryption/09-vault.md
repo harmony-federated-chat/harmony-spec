@@ -66,5 +66,15 @@ WK = HKDF-SHA256(salt = "harmony-chat.v0 vault", IKM = ASCII(upper-cased code wi
 - New device: gets `VK` from another device by `device_sync` (§4.6.5) without any prompt, or, if
   no other device answers within 10 seconds, asks for the passkey once to unlock the PRF
   wrapper. With `VK` it downloads and decrypts all records.
+- **Replacing the key.** Every device of the actor holds `VK`, a lost one too. When the user reports a
+  device lost (§4.2.7), the revocation also names the vault approver key, and the same request
+  registers the approver key of a new `VK`. From then on the provider takes no record for the old
+  vault, and clients MUST NOT seal for a vault whose approver key is revoked, whatever the
+  provider says. The new key goes to the actor's other devices in a `vault_key` message (§4.6.5)
+  once every leaf of the personal group is approved; they take it only if its approver key is
+  approved. Without a passkey or recovery code the client makes the new vault at once. With one, the
+  user has to make a new wrapper: the client imports the old records, makes the new vault, uploads
+  its keys and deletes the old vault. Until the user does, new keys are on the devices only, and
+  the old code opens the old history but approves no device. The client MUST say so.
 - If neither works (single device lost, no PRF), the new device starts without old history;
   messages it cannot decrypt are handled per §4.10. Whether to offer a recovery code: Q2.

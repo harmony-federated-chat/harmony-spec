@@ -147,7 +147,8 @@ purpose, the **DM request key**, which nobody but the recipient's approved devic
   against the certificate `serial` (`SIGNATURE_INVALID`, `NOT_ENTITLED`). The actor has at most
   one published key, and the first device to publish one wins: while a key is published, a
   statement for another `key_id` is refused (`ALREADY_EXISTS`); one for the same `key_id` with a
-  newer `issued_at` replaces it. `GET /actors/{fid}/request-key` serves the current one without
+  newer `issued_at` replaces it. With `replaces: "<key_id>"` in the request a statement for another
+  key is taken if the named key is still the published one (`ALREADY_EXISTS` otherwise). `GET /actors/{fid}/request-key` serves the current one without
   authentication, like device approvals (§5.10.7).
 - **Checking.** A sender MUST verify the statement before sealing: the certificate's chain to the
   actor's home server (core §9.5), the signature, and that `session_id` is approved with that
@@ -167,6 +168,9 @@ purpose, the **DM request key**, which nobody but the recipient's approved devic
   published sends it to the actor's other devices in the personal group, catching up with the
   group first if a commit moved it on; the removed device can no longer fetch it. A device that
   lost the race drops its key and uses the published one, which reaches it from the winner.
+  A device replaces the published key at once when its statement no longer verifies, and at most
+  once a week when it has been online in the personal group for 10 minutes and still lacks the
+  private half.
   Since any remaining device rotates, an offline device does not stop the rotation, and if all
   were offline the first one to be ready makes the key. Devices keep the private halves of the
   last 4 keys so that items already in the inbox can be opened; items sealed to a key the
