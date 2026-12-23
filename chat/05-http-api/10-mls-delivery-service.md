@@ -136,16 +136,20 @@ Every `POST /me/approvals` is a sensitive action (core §6.6), whatever `via` sa
   there is no vault;
 - a revocation that names no other keys than the caller's own and those of sessions that have ended.
 
+In each of these cases the key in a `root` or `device` statement MUST be that of a valid ID-Cert of the
+session it names; otherwise the request is a sensitive action like any other. The statement makes the
+key an approver, and a session has its certificate before it can make this request.
+
 A statement that is stored already is accepted again and changes nothing.
 
 A revocation MUST take an approval away and MUST NOT leave the caller unapproved, unless the caller
 revokes itself (`VALIDATION_FAILED`). Without any pins, the statements MUST give the same result as with
 them: a revocation that does not `keep` an earlier one in force would undo it for whoever comes later,
 and is refused with `STALE_APPROVALS`. The client then fetches the statements again and signs a new
-one. The provider refuses more than 50 of them for a root
-(`LIMIT_REACHED`). With storing one it ends the sessions of the revoked device keys, as a sign-out
-does: certificates, devices, the DM request key (§4.3.8) and `device.remove`. If the caller
-revoked itself, its own session ends too. Clients drop statements in the list that they do not know.
+one. The provider refuses one that does not fit the limits of §4.2.7 (`LIMIT_REACHED`). With storing
+one it ends the sessions of the revoked device keys, as a sign-out does: certificates, devices, the
+DM request key (§4.3.8) and `device.remove`. If the caller revoked itself, its own session ends too.
+Clients drop statements in the list that they do not know.
 
 The provider relays `request` and `verify` values without interpreting them (§4.2.7). The provider then sets the devices' approval, emits
 `device.approved` (and `device.reset` for a new root, §6.3.4), and reconciles the actor's

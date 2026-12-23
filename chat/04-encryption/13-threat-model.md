@@ -77,7 +77,12 @@ Not protected against:
     revocation keep it; those the attacker reaches first follow the attacker. It is not silent: the
     user's devices are signed out, or sending stops with the user's name.
   - *Withholding.* A contact, or a contact's new device, that nobody gave the revocation believes
-    the old statements.
+    the old statements. One that was told by message stops until the provider has answered, and longer
+    only if the provider hides an approval it showed before; a provider that just leaves the
+    revocation out is believed after that, as it cannot be told from a thief's message.
+  - *A pause.* With the key alone, a thief can stop a contact's messages once, until the user's
+    provider has answered. With the provider's help, by more revocations than are kept, until the user
+    revokes the device or starts fresh.
   - *Vault key and session.* Whoever has `VK` and a signed-in session can approve that session. That
     is how recovery works.
   - *The past.* What the device could read, downloaded backup records included, stays readable to
