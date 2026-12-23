@@ -273,6 +273,13 @@ one that is pinned stays, otherwise the one with the greater SHA-256 (as in `kee
 byte). A statement of another signer never makes one superfluous, since that signer's power can be taken
 away by itself. Nor does one that is not surely in force.
 
+A reader still pins a superfluous A while every B that makes it superfluous is dated after the reader's
+clock and after A. If the clock goes back (by less than 24 hours), such a B can be too far ahead again and
+is ignored, and the server may leave out A by then: the effect of A must not be lost with it. Such an A
+says nothing more, so it is not listed in `keep`, needs no room below, and is dropped at the next
+evaluation after the date of B. Of one signer at most 50 are kept like that; with more the signer is
+overfull (below). So all readers come to the same result, in whatever order the statements reached them.
+
 *Limits.* A reader checks the signatures of at most 500 served revocations; the first one of every
 `signer` comes before the second one of any. Of those that are surely in force and not superfluous it
 **keeps** all it kept before, then the first one of every signer (of at most 500 signers), then others,

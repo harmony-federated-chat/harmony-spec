@@ -139,8 +139,8 @@ Every `POST /me/approvals` is a sensitive action (core §6.6), whatever `via` sa
   those that an earlier revocation in force names already, if its `keep` has every statement by each key
   it names that still counts: approvals, the `vault` statement, and revocations that are not
   superfluous. Without one of them it takes away more than it names: somebody could so make the backup
-  key count for nothing and then register one of their own as the first. Here a session has ended also if its certificate has expired and it cannot be used any
-  more, unlike for a client (§4.2.7): signing it out would need no step-up, either.
+  key count for nothing and then register one of their own as the first. Here a session has ended also
+  if its certificate has expired and it cannot be used any more, unlike for a client (§4.2.7): signing it out would need no step-up, either.
 
 In each of these cases the key in a `root` or `device` statement MUST be that of a valid ID-Cert of the
 session it names; otherwise the request is a sensitive action like any other. The statement makes the
