@@ -427,9 +427,32 @@ the actor is disputed until the answer, and further ones are ignored until then.
 
 **Signing out.** A device that signs out revokes itself and keeps all it approved. Signing out another
 device revokes its key; if the user says it is lost, stolen or not theirs, the backup key is
-replaced as well (§4.9.3). If the provider refuses the revocation (an older server), the client says so and
-offers to start fresh. The next revocation a device signs also names the keys of approved sessions
-that ended without one.
+replaced as well (§4.9.3).
+
+- *This device.* The client gives the statement 3 seconds, then it ends the session without. The
+  provider ends the session with the statement, so nothing can be sent after it.
+- *Another device the user still has.* The client ends the session first and then sends the
+  statement, which so needs no step-up (§5.10.7). If the statement fails, the client keeps that it
+  owes it and tries again when it connects the next time, unless the session goes on after all.
+- *A lost device.* The client shows the devices that were approved through it, also with a backup key
+  or by a device let in that way, and revokes those the user does not know. The device at hand always
+  stays. The statement goes first, with the step-up, and ends the sessions. The client names another
+  backup key than its own only if the provider's vault (§4.9) is the one it holds the key of.
+  Otherwise it leaves the backup keys alone and says so.
+- *Other hosts.* The client retires the device on every host (§5.10.6), so that they remove it
+  before members ask why it is still there.
+
+A client signs no revocation for a provider that does not say that it takes them (`revocations`,
+§5.10.7). It then ends the session as before, says so, and after a loss offers to start fresh.
+
+Any revocation but that of the device itself also names the keys of approved sessions that ended
+without one. A session has ended if the provider does not list it any more (core §6.4.1) and
+invalidated its last certificate. One that is offline, or whose certificate has only expired, has
+not: it MUST NOT be named. The certificates are asked for at the time of the approval (core §9.6), and
+then at the end of each, since an old certificate is also invalidated when a new key replaces it.
+
+A device that was signed out can still read its actor's statements, which are public, and show which
+session revoked it and when.
 
 **Migration.** Devices that existed before approvals are kept in the groups they are in (the
 provider marks them `legacy`) but added to no new group. The first upgraded device of an actor

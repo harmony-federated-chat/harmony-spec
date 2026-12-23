@@ -111,7 +111,7 @@ through core §9.7 status checks (§3.2), so a missed retire call only delays re
 
 | Method, path | Auth | Request → Response |
 |---|---|---|
-| `GET /approvals/{fid}` | none | → `{ "items": [ApprovalStatement \| Revocation] }` the statements of a local actor from its newest root on, oldest first; `NOT_FOUND` for other actors |
+| `GET /approvals/{fid}` | none | → `{ "items": [ApprovalStatement \| Revocation], "revocations": true }` the statements of a local actor from its newest root on, oldest first; `revocations` says that the provider takes them (§4.2.7) and is missing at older ones; `NOT_FOUND` for other actors |
 | `POST /me/approvals` | Own | `{ "statements": [ApprovalStatement \| Revocation], "reset"?: bool }` → `{ "approved": [session_id], "root": b64u }` |
 | `POST /me/approvals/request` | Own | `{ "commitment": b64u, "link_proof"?: b64u }` → `{}`; stored on the caller's device, emits `device.request` |
 | `POST /me/approvals/verify` | Own | `{ "session_id", "stage": "nonce" \| "reveal", "value": b64u }` → `{}`; emits `device.verify` to the actor's devices |
