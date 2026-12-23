@@ -13,7 +13,9 @@ Protected against:
 - **Removed members.** After the removal commit they cannot derive new keys, and the host stops
   serving them content immediately (before the commit).
 - **Forgery by members or the host.** Content carries the author's polyproto signature; MLS
-  authenticates handshake and key-share messages; credentials are bound to ID-Certs.
+  authenticates handshake and key-share messages; credentials are bound to ID-Certs. The host cannot
+  pass one message off as the edit of another, nor a message of another channel off as one of this
+  channel (§2.9.3).
 - **Tampering with reports.** Reports verify against the author's signature.
 - **A foreign server impersonating a member.** It cannot produce an ID-Cert for an actor of
   another home server (core §4.1).

@@ -104,6 +104,15 @@ An edit replaces `text`, `embeds` and `mentions`. Attachments can only be remove
 - Edits are new envelopes with `kind: "edit"`. The host keeps all revisions until deletion, and
   serves the newest as `latest_edit`. Clients MUST verify that the edit's inner author and
   session's actor equal the original message's author; otherwise the edit is ignored.
+- Everything the host serves counts only as what its author signed it as; all of this is in the inner
+  payload (§4.8.2). An envelope is a **message** only with `kind: "message"` and the channel it is
+  served for; an **edit** only with `kind: "edit"`, a `target_id` that is the message's id and the
+  message's channel; a **reaction** only with `kind: "reaction"`, the same `target_id` and channel, the
+  `reaction_tag` it is served under and, in `reaction.add`, the `fid` of its author. Clients MUST ignore
+  anything else and keep showing the original. This holds for lists, pins and events alike.
+- An edit whose `client_ts` is smaller than that of an edit the client has already seen for the message
+  is ignored, and clients that remember the newer one go on showing it. The host can still withhold an
+  edit from a client that has not seen it.
 - Deletion (by the author, or by a member with `MANAGE_MESSAGES`) removes the message, all its
   edits, reactions and attachment blobs from the host. The host emits `message.delete`.
 - (v0.2) An uploader can delete one of their attachments without deleting the message, to free
