@@ -437,6 +437,11 @@ leaf in one of its groups; otherwise it only drops its copy, and fetches them wh
 So that the provider is not asked by a whole group at the same moment, a member waits before it asks,
 after such a commit and in step 3 below: a time by chance between 0 and 20 ms for each member of the
 group, at most 60 s. After a commit 3 s are added, as the statement is stored after the session ended.
+After a commit the wait by chance is left out if a removed device still has a leaf in a group of another
+host, which may not know of it: then the member asks after the 3 s. After a message, nothing that goes on
+in a group is a reason to ask earlier; until then the groups concerned are held (step 2). The member
+asks at once if the user wants to send something or is in a call that is held, or if it needs the
+statements for anything but another look at the members it has.
 
 Such a message proves that the key of an approved device signed it, not that the provider accepted
 it: a thief can send one, too. It carries the approvals from the root to its signer. A receiver:
