@@ -508,6 +508,17 @@ at such a provider still ends the session of every device that was approved thro
 that the user does not know, as the client told the user it would, though no key is taken away. If
 one of those sessions could not be ended, the client names the device.
 
+**When a client deletes its keys.** At the user's own sign-out it deletes the session's keys at once,
+before it asks the provider and also if the provider does not answer. If the session ended in another
+way, it deletes them only after the provider has said twice, at least 30 s apart, that the session is
+over: an authenticated request was answered `401` with the error body of core. A restart may lie
+between the two; an answer that the session goes on starts the count again. No answer, an error of a
+proxy and a certificate that has lapsed by the client's own clock do not count; they are at most a
+reason to ask. Until then the client shows that it is signed out and keeps the keys. It may delete them
+at once if a valid statement of an approved device of the user revokes the session. A client that is
+still running MUST NOT write the deleted keys back. This protects from mistakes, not from a provider
+that lies on purpose: that one can end the session anyway.
+
 A client owes a statement only as long as it keeps its own keys. One that signs out, or whose
 session ends, deletes them and with them what it owed; before the user's own sign-out it warns of
 that. So an approved device also looks once, the first time it is able to, at every other approved
