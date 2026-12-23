@@ -140,11 +140,23 @@ Every `POST /me/approvals` is a sensitive action (core §6.6), whatever `via` sa
   it names that still counts: approvals, the `vault` statement, and revocations that are not
   superfluous. Without one of them it takes away more than it names: somebody could so make the backup
   key count for nothing and then register one of their own as the first. Here a session has ended also
-  if its certificate has expired and it cannot be used any more, unlike for a client (§4.2.7): signing it out would need no step-up, either.
+  if its certificate has expired and it cannot be used any more, unlike for a client (§4.2.7): signing it
+  out would need no step-up, either. `keep` MAY list superfluous ones as well; the provider MUST NOT
+  demand them, as clocks that differ a little would then stop a sign-out.
+
+None of these exceptions holds for a request after which a vault approver key that was approved is not
+approved any more, however that comes about. Without one that counts, any session could register a key
+of its own as the first.
 
 In each of these cases the key in a `root` or `device` statement MUST be that of a valid ID-Cert of the
 session it names; otherwise the request is a sensitive action like any other. The statement makes the
 key an approver, and a session has its certificate before it can make this request.
+
+One key MUST NOT be both a device's and a vault approver key. A new `root` or `device` statement for a key
+that a `vault` statement names, stored or in the same request, is refused, and so is a `vault` statement
+for a key that a `root` or `device` statement names (`VALIDATION_FAILED`, also with the step-up). Every
+approved device knows the vault approver key: it could get a certificate for it, make it the key of a
+session and then revoke it as that.
 
 A `vault` statement for a key that was ever revoked, also under an earlier root, is refused with
 `VAULT_REPLACED`. `freeze` names the vault whose approver key the request revokes (§5.14). A request with
