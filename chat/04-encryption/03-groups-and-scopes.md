@@ -257,7 +257,8 @@ group whose id it knows with another home. The home of a channel is that of the 
 which the client wrote in it or read a valid message in it; a channel whose id is known with
 another home (a DM that is now said to be a community's channel) is a mismatch for good. The home
 of a group with which nothing was ever written or read gives way to another one, so that a host
-cannot block a group by naming its id first; the home of any other group is never replaced.
+cannot block a group by naming its id first; the home of any other group is never replaced, nor that
+of a group whose id names its host (§4.3.4).
 
 #### 4.3.10 No hidden members of a community
 
