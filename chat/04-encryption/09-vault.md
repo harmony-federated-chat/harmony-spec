@@ -88,7 +88,7 @@ unconfirmed. After a lost answer, the served statements decide.
   nothing takes their place: they belong to deleted vaults, and the lost device knows them.
 - If the vault in use is one whose key the client does not hold, it leaves the backup keys alone and
   says so. If that key was registered in the last 10 minutes and the lost device may have it, another
-  device has just made it: the client first waits for the key, up to 6 seconds, and looks again.
+  device has just made it: the client first waits for the key, up to 6 seconds in all, and looks again.
 - If the keys of these devices were taken away by the request that registered the current key, or before
   it, another device was quicker, and the client does not replace the key again. What came first is the
   order of the served list, not the dates of different signers. In doubt the client replaces the key:

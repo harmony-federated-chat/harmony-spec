@@ -199,7 +199,10 @@ The **vault approver key** is a hybrid key whose seeds are derived from the vaul
 `HKDF-Expand-SHA256(VK, "harmony-chat.v0 approval ed25519", 32)` and
 `HKDF-Expand-SHA256(VK, "harmony-chat.v0 approval ml-dsa", 32)`. Any holder of `VK` (an approved
 device, or a device that opened the vault with the recovery code or a passkey) can sign with it;
-it only counts once an approved device has approved it with a `vault` statement.
+it only counts once an approved device has approved it with a `vault` statement. A key is that of a
+device or a vault approver key, never both: the provider refuses the second role (§5.10.7), and clients
+never give it one. If a list has such a key all the same, it can do no more than either can, and a
+revocation takes both roles away.
 
 **Evaluation.** Given all statements of an actor (at most 500 approvals are evaluated, in the order
 the provider serves them; a device named only by a later one is not approved). A statement, approval
@@ -235,7 +238,9 @@ served in the same list as the approvals:
   named by the SHA-256 of its JCS without `signature`. Everything else those keys signed or will
   sign is void, whatever its `issued_at`. A client MUST list every statement of the revoked keys
   that it wants to stay: the approvals of the actor's other devices, its own among them, the
-  `vault` statement in use, and earlier revocations.
+  `vault` statement in use, and earlier revocations. As far as they fit after these it SHOULD also list
+  the superfluous revocations (below) whose replacement has a later date than they have: whoever
+  ignores the replacement for its date needs them.
 - `reason` is `signed_out` or `lost`. It and `issued_at` are for display only.
 - A key MAY revoke itself (a device that signs out). A revocation never voids itself.
 
@@ -276,9 +281,16 @@ away by itself. Nor does one that is not surely in force.
 A reader still pins a superfluous A while every B that makes it superfluous is dated after the reader's
 clock and after A. If the clock goes back (by less than 24 hours), such a B can be too far ahead again and
 is ignored, and the server may leave out A by then: the effect of A must not be lost with it. Such an A
-says nothing more, so it is not listed in `keep`, needs no room below, and is dropped at the next
-evaluation after the date of B. Of one signer at most 50 are kept like that; with more the signer is
-overfull (below). So all readers come to the same result, in whatever order the statements reached them.
+says nothing more, so it needs no place among those kept below, and is dropped at the next evaluation
+after the date of B. If more than 50 of one signer wait like that, every key of the actor is disputed.
+This is **not** remembered: it is worked out anew at every evaluation, and ends when enough of the dates
+have passed. Of more than 50 a reader need not pin those it had not pinned before; it does not give up
+those it had (it MAY from 500 of a signer on).
+
+So within these limits readers whose clocks agree come to the same result, in whatever order the
+statements reached them. It can differ for a reader whose clock goes back, or is behind the date of B, if
+A was never served to it, did not fit into its pins, or is void for it: when the signer of A and B is
+revoked by a statement that does not list A in `keep`.
 
 *Limits.* A reader checks the signatures of at most 500 served revocations; the first one of every
 `signer` comes before the second one of any. Of those that are surely in force and not superfluous it
@@ -439,7 +451,8 @@ after such a commit and in step 3 below: a time by chance between 0 and 20 ms fo
 group, at most 60 s. After a commit 3 s are added, as the statement is stored after the session ended.
 After a commit the wait by chance is left out if a removed device still has a leaf in a group of another
 host, which may not know of it: then the member asks after the 3 s. After a message, nothing that goes on
-in a group is a reason to ask earlier; until then the groups concerned are held (step 2). The member
+in a group is a reason to ask earlier, and neither is the message itself: it is judged by the copy of the
+statements that the member has, or without one. Until then the groups concerned are held (step 2). The member
 asks at once if the user wants to send something or is in a call that is held, or if it needs the
 statements for anything but another look at the members it has.
 
