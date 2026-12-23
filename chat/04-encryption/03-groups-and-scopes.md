@@ -260,6 +260,15 @@ of a group with which nothing was ever written or read gives way to another one,
 cannot block a group by naming its id first; the home of any other group is never replaced, nor that
 of a group whose id names its host (§4.3.4).
 
+Until clients that make ids without a host are gone, a provider accepts a new group whatever host its
+id names. A member can therefore block a scope of its own provider with a group whose id names
+another host: other clients refuse to join it. Later, providers refuse a new group whose id does not
+name them.
+
+A client limits how many groups of one host it notes without ever having written or read in them.
+When it is full, the oldest notes of groups it no longer has make room. Keys from the user's own
+devices or backup are never refused for that limit.
+
 #### 4.3.10 No hidden members of a community
 
 Everyone who can decrypt a community's chats is visible to its members. The host decides who is a
