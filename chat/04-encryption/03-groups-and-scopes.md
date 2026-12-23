@@ -168,9 +168,13 @@ purpose, the **DM request key**, which nobody but the recipient's approved devic
   published sends it to the actor's other devices in the personal group, catching up with the
   group first if a commit moved it on; the removed device can no longer fetch it. A device that
   lost the race drops its key and uses the published one, which reaches it from the winner.
-  A device replaces the published key at once when its statement no longer verifies, and at most
-  once a week when it has been online in the personal group for 10 minutes and still lacks the
-  private half.
+  A device replaces the published key (`replaces`) at once when its statement no longer verifies, at
+  most once a week for statements signed by the same session: two devices that each take the other for
+  revoked would otherwise replace each other's key forever. That a certificate or an approval cannot
+  be fetched is no reason. If the device signed the statement itself and has the private half, it
+  publishes a new statement for the same key instead. It also replaces the key, at most once a week,
+  when it has been online in the personal group for 10 minutes and still lacks the private half. If
+  the provider answers `ALREADY_EXISTS`, it drops its new key and uses the published one.
   Since any remaining device rotates, an offline device does not stop the rotation, and if all
   were offline the first one to be ready makes the key. Devices keep the private halves of the
   last 4 keys so that items already in the inbox can be opened; items sealed to a key the

@@ -400,7 +400,8 @@ could make a certificate with another key for an approved session); members do t
 **Getting a revocation to others.** A provider can withhold a revocation from those who have not
 pinned it. Therefore the device that signed one sends it, once the provider has stored it, as a
 `revocation` application message (§4.6.5) once to every group it is in, also to a held one, since it
-is public; and a member that processes a commit removing a device fetches the statements of that
+is public. It stores the revocation before it sends the request, and tells the groups once the
+provider's list has it, also after a restart or if the answer was lost. A member that processes a commit removing a device fetches the statements of that
 device's actor again.
 
 Such a message proves that the key of an approved device signed it, not that the provider accepted
@@ -450,6 +451,8 @@ without one. A session has ended if the provider does not list it any more (core
 invalidated its last certificate. One that is offline, or whose certificate has only expired, has
 not: it MUST NOT be named. The certificates are asked for at the time of the approval (core §9.6), and
 then at the end of each, since an old certificate is also invalidated when a new key replaces it.
+The last look is at the provider's present, without a time: the new certificate is valid from the very
+second the old one ends, and clocks differ.
 
 A device that was signed out can still read its actor's statements, which are public, and show which
 session revoked it and when.
