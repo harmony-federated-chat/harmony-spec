@@ -112,7 +112,7 @@ through core §9.7 status checks (§3.2), so a missed retire call only delays re
 | Method, path | Auth | Request → Response |
 |---|---|---|
 | `GET /approvals/{fid}` | none | → `{ "items": [ApprovalStatement \| Revocation], "revocations": true }` the statements of a local actor from its newest root on, oldest first; `revocations` says that the provider takes them (§4.2.7) and is missing at older ones; `NOT_FOUND` for other actors |
-| `POST /me/approvals` | Own | `{ "statements": [ApprovalStatement \| Revocation], "reset"?: bool }` → `{ "approved": [session_id], "root": b64u }` |
+| `POST /me/approvals` | Own | `{ "statements": [ApprovalStatement \| Revocation], "reset"?: bool, "freeze"?: ULID }` → `{ "approved": [session_id], "root": b64u }` |
 | `POST /me/approvals/request` | Own | `{ "commitment": b64u, "link_proof"?: b64u }` → `{}`; stored on the caller's device, emits `device.request` |
 | `POST /me/approvals/verify` | Own | `{ "session_id", "stage": "nonce" \| "reveal", "value": b64u }` → `{}`; emits `device.verify` to the actor's devices |
 
@@ -133,12 +133,15 @@ Every `POST /me/approvals` is a sensitive action (core §6.6), whatever `via` sa
   session (device flow, new-device link);
 - a `vault` statement signed by an approved key if no approved vault approver key was stored since the
   actor's vault was made (one can only be made after the one before was deleted), or none at all if
-  there is no vault;
+  there is no vault. Never while the vault in use has an approved approver key;
 - a revocation that names no other keys than the caller's own and those of sessions that have ended.
 
 In each of these cases the key in a `root` or `device` statement MUST be that of a valid ID-Cert of the
 session it names; otherwise the request is a sensitive action like any other. The statement makes the
 key an approver, and a session has its certificate before it can make this request.
+
+A `vault` statement for a key that was ever revoked, also under an earlier root, is refused with
+`VAULT_REPLACED`. `freeze` names the vault whose approver key the request revokes (§5.14).
 
 A statement that is stored already is accepted again and changes nothing.
 

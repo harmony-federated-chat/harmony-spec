@@ -144,7 +144,7 @@ message. Whoever sent it, it is only a reason to ask the actor's provider, and i
 "Getting a revocation to others").
 
 `vault_key` (between devices of the same actor, personal group only) hands on a new vault key
-(§4.9.3): `{ "type": "vault_key", "vault": { "vault_id", "key" } }`. Receivers check the sender as for
+(§4.9.4): `{ "type": "vault_key", "vault": { "vault_id", "key" } }`. Receivers check the sender as for
 `device_sync`, and take the key only if its approver key is approved.
 
 A receiver ignores an application message of a `type` it does not know.

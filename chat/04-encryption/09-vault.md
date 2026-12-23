@@ -66,15 +66,68 @@ WK = HKDF-SHA256(salt = "harmony-chat.v0 vault", IKM = ASCII(upper-cased code wi
 - New device: gets `VK` from another device by `device_sync` (§4.6.5) without any prompt, or, if
   no other device answers within 10 seconds, asks for the passkey once to unlock the PRF
   wrapper. With `VK` it downloads and decrypts all records.
-- **Replacing the key.** Every device of the actor holds `VK`, a lost one too. When the user reports a
-  device lost (§4.2.7), the revocation also names the vault approver key, and the same request
-  registers the approver key of a new `VK`. From then on the provider takes no record for the old
-  vault, and clients MUST NOT seal for a vault whose approver key is revoked, whatever the
-  provider says. The new key goes to the actor's other devices in a `vault_key` message (§4.6.5)
-  once every leaf of the personal group is approved; they take it only if its approver key is
-  approved. Without a passkey or recovery code the client makes the new vault at once. With one, the
-  user has to make a new wrapper: the client imports the old records, makes the new vault, uploads
-  its keys and deletes the old vault. Until the user does, new keys are on the devices only, and
-  the old code opens the old history but approves no device. The client MUST say so.
+- **Replacing the key** after a loss: §4.9.4.
 - If neither works (single device lost, no PRF), the new device starts without old history;
   messages it cannot decrypt are handled per §4.10. Whether to offer a recovery code: Q2.
+
+#### 4.9.4 A new key after a loss
+
+Every device of the actor holds `VK`, a lost one too. When the user reports a device lost (§4.2.7),
+the key is replaced. The old vault stays readable until everything in it is in the new one: no step
+below may lose history if the client stops after it.
+
+**The request.** The client makes a new `VK` with a new vault ID and stores both before it sends
+anything. One `POST /me/approvals` carries the revocation, which also names every other vault approver
+key that counts, and the `vault` statement for the new one; `freeze` names the vault whose key the
+client holds. If the key held is not registered, the client registers it first, since only a key that
+counts can be revoked. The provider freezes the vault in the same transaction (§5.14). The client
+drops the new key only if the provider refused the request and no earlier request with that key is
+unconfirmed. After a lost answer, the served statements decide.
+
+- If the actor has no vault at all, the revocation names every vault approver key that counts and
+  nothing takes their place: they belong to deleted vaults, and the lost device knows them.
+- If the vault in use is one whose key the client does not hold, it leaves the backup keys alone and
+  says so.
+- If the request that registered the current key also took the keys of these devices away, another
+  device was quicker, and the client does not replace the key again.
+
+**Which key seals.** Once the approver key of a vault is revoked, or the provider shows the vault as
+frozen, clients MUST NOT seal records or wrap keys with its key, register it, or send it to another
+device, whatever the provider says later. They keep it to read the old vault. A client MUST NOT
+register the approver key of a vault that is not in use at the provider. After a fresh start the
+revocation is not served any more, so a client that opens a frozen vault keeps its key for reading
+only.
+
+**The other devices** get the new key in a `vault_key` message (§4.6.5) once every leaf of the personal
+group is approved. It comes into use when its approver key is approved. A device without it, while
+the provider has frozen vaults, none in use and an approved vault approver key, does not make another
+one by itself: it says that the key has not arrived. The user can have the key replaced once more,
+which is the same request without a lost device.
+
+**The new vault.** If a frozen vault that is not finished has wrappers, and the vault in use is missing
+or has none, the user **needs a new way** to open the backup. This comes from `GET /vault` alone, so it
+is the same on every device and after a restart. The client MUST say so until it is done, and lets the
+user put it off. Meanwhile new keys are on the devices only.
+
+- Without need of a new way, any device that holds the new key makes the vault at once, and the user is
+  told nothing.
+- Otherwise a device makes the vault when the user adds a passkey or a recovery code. If it cannot be
+  told whether the provider stored the wrapper of a recovery code that was not shown yet, that wrapper
+  counts as none; the client removes it when it can.
+
+**Finishing.** Each device that holds the key of a frozen vault reads all of it and stores the keys. It
+sends `POST /vault/finished` for it only if all of this is true:
+
+1. every record was received (as many as `record_count`) and opened, and every key in them was stored
+   on the device;
+2. every key of the actor on the device, also one in doubt, is in the vault in use, and the provider
+   has confirmed that;
+3. the user does not need a new way.
+
+A frozen vault that was read in part is never finished. No device ever deletes a frozen vault; the
+provider does so 30 days after it is finished.
+
+**The old code or passkey** opens the old vault and nothing else. Its key approves no device, so a client
+MUST tell the user before a fresh start that this is what is left, and that the old history can be
+opened with it afterwards. Keys imported from it count as not backed up, so that they are uploaded to
+the new vault.

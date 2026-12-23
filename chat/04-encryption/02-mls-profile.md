@@ -428,7 +428,7 @@ the actor is disputed until the answer, and further ones are ignored until then.
 
 **Signing out.** A device that signs out revokes itself and keeps all it approved. Signing out another
 device revokes its key; if the user says it is lost, stolen or not theirs, the backup key is
-replaced as well (§4.9.3).
+replaced as well (§4.9.4).
 
 - *This device.* The client gives the statement 3 seconds, then it ends the session without. The
   provider ends the session with the statement, so nothing can be sent after it.
@@ -437,9 +437,8 @@ replaced as well (§4.9.3).
   owes it and tries again when it connects the next time, unless the session goes on after all.
 - *A lost device.* The client shows the devices that were approved through it, also with a backup key
   or by a device let in that way, and revokes those the user does not know. The device at hand always
-  stays. The statement goes first, with the step-up, and ends the sessions. The client names another
-  backup key than its own only if the provider's vault (§4.9) is the one it holds the key of.
-  Otherwise it leaves the backup keys alone and says so.
+  stays. The statement goes first, with the step-up, and ends the sessions. The same
+  request replaces the backup key (§4.9.4).
 - *Other hosts.* The client retires the device on every host (§5.10.6), so that they remove it
   before members ask why it is still there.
 
