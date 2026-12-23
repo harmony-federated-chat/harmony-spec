@@ -401,8 +401,8 @@ could make a certificate with another key for an approved session); members do t
 pinned it. Therefore the device that signed one sends it, once the provider has stored it, as a
 `revocation` application message (§4.6.5) once to every group it is in, also to a held one, since it
 is public. It stores the revocation before it sends the request, and tells the groups once the
-provider's list has it, also after a restart or if the answer was lost. A member that processes a commit removing a device fetches the statements of that
-device's actor again.
+provider's list has it, also after a restart or if the answer was lost. A member that processes a
+commit removing a device fetches the statements of that device's actor again.
 
 Such a message proves that the key of an approved device signed it, not that the provider accepted
 it: a thief can send one, too. It carries the approvals from the root to its signer. A receiver:
