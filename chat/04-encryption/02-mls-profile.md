@@ -259,10 +259,25 @@ A key that is approved only in the possible result is **disputed**: it is not ap
 that revoke each other, and nobody can tell who was first, are both disputed. The result depends
 neither on the order of the statements nor on their dates.
 
+*Superfluous revocations.* A revocation A that is surely in force is **superfluous** if another one, B,
+is surely in force, too, and
+
+- B has the same `signer`,
+- B revokes at least every key that A revokes, and
+- every statement that B lists in `keep` is listed in A's `keep` as well, or is known to the reader and
+  signed by a key that A does not revoke.
+
+As long as B applies, A changes nothing. So the approved and the disputed keys are the same with A and
+without it, and this only decides what is kept (next paragraph). If two make each other superfluous, the
+one that is pinned stays, otherwise the one with the greater SHA-256 (as in `keep`, compared byte by
+byte). A statement of another signer never makes one superfluous, since that signer's power can be taken
+away by itself. Nor does one that is not surely in force.
+
 *Limits.* A reader checks the signatures of at most 500 served revocations; the first one of every
-`signer` comes before the second one of any. Of those that are surely in force it **keeps** all it
-kept before, then the first one of every signer (of at most 500 signers), then others, up to 25 of a
-signer and 50 besides the first ones. A revocation that does not fit is never ignored, since it may be
+`signer` comes before the second one of any. Of those that are surely in force and not superfluous it
+**keeps** all it kept before, then the first one of every signer (of at most 500 signers), then others,
+up to 25 of a signer and 50 besides the first ones. What makes a kept one superfluous takes its place: it
+is kept before any other new one. A revocation that does not fit is never ignored, since it may be
 the one that takes a thief's power away: **every** key of the actor is disputed
 
 - while more is served than is checked, and
@@ -273,6 +288,13 @@ the one that takes a thief's power away: **every** key of the actor is disputed
 
 So one stolen key can stop messages, by name, but cannot keep out the first revocation by another
 device, and that one ends it. Whoever signs a revocation lists in `keep` only what fits.
+
+Honest use does not reach the limits: a client that signs a revocation SHOULD name the keys of its own
+earlier ones again, with what they keep, those with the fewest keys first and as many as fit into 32 keys
+and 500 kept statements. That makes the earlier ones superfluous, also those of an actor who is at the
+limit already. The provider still serves all of them. A reader that does not know superfluous
+revocations keeps each one, and so may find a signer overfull and all keys disputed; it never approves
+more than others do.
 
 **Verification by members.** A member MUST check approval for every leaf that its group gains:
 key packages it adds (reconciliation, §4.4.3), `Add` proposals and the leaf of an external
@@ -402,7 +424,12 @@ pinned it. Therefore the device that signed one sends it, once the provider has 
 `revocation` application message (§4.6.5) once to every group it is in, also to a held one, since it
 is public. It stores the revocation before it sends the request, and tells the groups once the
 provider's list has it, also after a restart or if the answer was lost. A member that processes a
-commit removing a device fetches the statements of that device's actor again.
+commit removing a device fetches the statements of that device's actor again, if the actor still has a
+leaf in one of its groups; otherwise it only drops its copy, and fetches them when the actor is back.
+
+So that the provider is not asked by a whole group at the same moment, a member waits before it asks,
+after such a commit and in step 3 below: a time by chance between 0 and 20 ms for each member of the
+group, at most 60 s. After a commit 3 s are added, as the statement is stored after the session ended.
 
 Such a message proves that the key of an approved device signed it, not that the provider accepted
 it: a thief can send one, too. It carries the approvals from the root to its signer. A receiver:
@@ -434,11 +461,14 @@ replaced as well (§4.9.4).
   provider ends the session with the statement, so nothing can be sent after it.
 - *Another device the user still has.* The client ends the session first and then sends the
   statement, which so needs no step-up (§5.10.7). If the statement fails, the client keeps that it
-  owes it and tries again when it connects the next time, unless the session goes on after all.
+  owes it and tries again when it connects the next time, unless the session goes on after all. That
+  also holds if the provider answers `LIMIT_REACHED`; the client does not repeat the request at once.
 - *A lost device.* The client shows the devices that were approved through it, also with a backup key
   or by a device let in that way, and revokes those the user does not know. The device at hand always
   stays. The statement goes first, with the step-up, and ends the sessions. The same
-  request replaces the backup key (§4.9.4).
+  request replaces the backup key (§4.9.4). If the statement cannot be stored, for whatever reason but
+  a missing confirmation, the client ends the sessions all the same, says that the keys still count, the
+  backup key among them, and owes the statement as after a sign-out.
 - *Other hosts.* The client retires the device on every host (§5.10.6), so that they remove it
   before members ask why it is still there.
 
@@ -451,7 +481,9 @@ invalidated its last certificate. One that is offline, or whose certificate has 
 not: it MUST NOT be named. The certificates are asked for at the time of the approval (core §9.6), and
 then at the end of each, since an old certificate is also invalidated when a new key replaces it.
 The last look is at the provider's present, without a time: the new certificate is valid from the very
-second the old one ends, and clocks differ.
+second the old one ends, and clocks differ. The user does not wait long for that: what could not be told
+in time is remembered and looked at again later, also after a restart, and the keys of those that turn
+out to have ended are revoked then.
 
 A device that was signed out can still read its actor's statements, which are public, and show which
 session revoked it and when.

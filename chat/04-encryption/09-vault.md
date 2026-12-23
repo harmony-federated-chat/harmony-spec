@@ -88,8 +88,10 @@ unconfirmed. After a lost answer, the served statements decide.
   nothing takes their place: they belong to deleted vaults, and the lost device knows them.
 - If the vault in use is one whose key the client does not hold, it leaves the backup keys alone and
   says so.
-- If the request that registered the current key also took the keys of these devices away, another
-  device was quicker, and the client does not replace the key again.
+- If the keys of these devices were taken away by the request that registered the current key, or before
+  it, another device was quicker, and the client does not replace the key again. What came first is the
+  order of the served list, not the dates of different signers. In doubt the client replaces the key:
+  that costs the user a new way to open the backup, and no history.
 
 **Which key seals.** Once the approver key of a vault is revoked, or the provider shows the vault as
 frozen, clients MUST NOT seal records or wrap keys with its key, register it, or send it to another
@@ -102,7 +104,13 @@ only.
 group is approved. It comes into use when its approver key is approved. A device without it, while
 the provider has frozen vaults, none in use and an approved vault approver key, does not make another
 one by itself: it says that the key has not arrived. The user can have the key replaced once more,
-which is the same request without a lost device.
+which is the same request without a lost device. A key that it got in another way and that is not
+approved is no reason to make a vault, either.
+
+**A foreign vault.** If the provider shows a vault in use whose ID is not that of the client's key, the
+client keeps its key for reading only, with one exception: if its key is the only vault approver key that
+counts, it is the vault that is wrong. Then the client keeps the key in use, puts nothing into that vault,
+and tells the user, who can delete it (§5.14) and make a new one.
 
 **The new vault.** If a frozen vault that is not finished has wrappers, and the vault in use is missing
 or has none, the user **needs a new way** to open the backup. This comes from `GET /vault` alone, so it
@@ -125,7 +133,7 @@ sends `POST /vault/finished` for it only if all of this is true:
 3. the user does not need a new way.
 
 A frozen vault that was read in part is never finished. No device ever deletes a frozen vault; the
-provider does so 30 days after it is finished.
+provider does so 30 days after it is finished. Clients SHOULD show that date (`goes_at`, §5.14).
 
 **The old code or passkey** opens the old vault and nothing else. Its key approves no device, so a client
 MUST tell the user before a fresh start that this is what is left, and that the old history can be

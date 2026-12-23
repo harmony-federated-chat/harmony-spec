@@ -131,17 +131,24 @@ Every `POST /me/approvals` is a sensitive action (core §6.6), whatever `via` sa
 - a `device` statement for the caller's own session, signed by an approved vault approver key;
 - a `device` statement for a session that the provider's own records show was let in by the caller's
   session (device flow, new-device link);
-- a `vault` statement signed by an approved key if no approved vault approver key was stored since the
-  actor's vault was made (one can only be made after the one before was deleted), or none at all if
-  there is no vault. Never while the vault in use has an approved approver key;
-- a revocation that names no other keys than the caller's own and those of sessions that have ended.
+- a `vault` statement signed by an approved key if no vault approver key is approved. Also if some are,
+  but the actor has no frozen vault, the vault in use has no approved approver key, and none was stored
+  since it was made: the one before was deleted then, which was confirmed. With a frozen vault that does
+  not follow, as its successor is made without a deletion;
+- a revocation that names no other keys than the caller's own, those of sessions that have ended, and
+  those that an earlier revocation in force names already, if it keeps every statement of theirs that
+  still counts. Here a session has ended also if its certificate has expired and it cannot be used any
+  more, unlike for a client (§4.2.7): signing it out would need no step-up, either.
 
 In each of these cases the key in a `root` or `device` statement MUST be that of a valid ID-Cert of the
 session it names; otherwise the request is a sensitive action like any other. The statement makes the
 key an approver, and a session has its certificate before it can make this request.
 
 A `vault` statement for a key that was ever revoked, also under an earlier root, is refused with
-`VAULT_REPLACED`. `freeze` names the vault whose approver key the request revokes (§5.14).
+`VAULT_REPLACED`. `freeze` names the vault whose approver key the request revokes (§5.14). A request with
+a revocation and a `vault` statement is refused with `STALE_APPROVALS` if more than one vault approver
+key would be approved after it: two devices that report different losses at the same moment would
+otherwise leave two.
 
 A statement that is stored already is accepted again and changes nothing.
 
@@ -149,9 +156,10 @@ A revocation MUST take an approval away and MUST NOT leave the caller unapproved
 revokes itself (`VALIDATION_FAILED`). Without any pins, the statements MUST give the same result as with
 them: a revocation that does not `keep` an earlier one in force would undo it for whoever comes later,
 and is refused with `STALE_APPROVALS`. The client then fetches the statements again and signs a new
-one. The provider refuses one that does not fit the limits of §4.2.7 (`LIMIT_REACHED`). With storing
-one it ends the sessions of the revoked device keys, as a sign-out does: certificates, devices, the
-DM request key (§4.3.8) and `device.remove`. If the caller revoked itself, its own session ends too.
+one. The provider refuses one that does not fit the limits of §4.2.7 (`LIMIT_REACHED`). It checks that
+before anything else about the statements, since beyond the limits none takes effect. It keeps serving
+superfluous ones. With storing one it ends the sessions of the device keys that were not revoked before,
+as a sign-out does: certificates, devices, the DM request key (§4.3.8) and `device.remove`. If the caller revoked itself, its own session ends too.
 Clients drop statements in the list that they do not know.
 
 The provider relays `request` and `verify` values without interpreting them (§4.2.7). The provider then sets the devices' approval, emits
