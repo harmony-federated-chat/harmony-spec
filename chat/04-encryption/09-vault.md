@@ -142,13 +142,8 @@ opened with it afterwards. Keys imported from it count as not backed up, so that
 the new vault.
 
 **After a fresh start** the key of the vault in use is registered again under the new root, also if a lost
-device knows it. While that may be so, the client MUST say it and offer a new backup, and it stops only
-once the new key is the only vault approver key that counts.
-
-- At a provider that takes revocations this is the request above, without a lost device.
-- At another one the client reads the vault, stores what is in it and deletes it (§5.14). In this order,
-  as the key of a vault in use is registered again. If a vault approver key counts after that, the
-  device makes itself the root (`reset: true`), also if it is the root already (§4.2.7): the provider
-  serves only what follows the last root. The user's other devices are to be approved again. Then it
-  makes a vault with a new key. Those who know the root of the same key go on from its first date, so
-  this does not protect against a provider that serves the old statement again.
+device knows it. While that may be so, the client MUST say it. At a provider that takes revocations it
+offers a new backup, which is the request above without a lost device, and it stops saying it only once
+the new key is the only vault approver key that counts. A provider that takes none cannot take the old
+key away: the client offers no new backup there and says that it can be made once the provider takes
+revocations.

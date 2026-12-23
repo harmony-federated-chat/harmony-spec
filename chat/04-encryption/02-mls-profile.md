@@ -434,9 +434,8 @@ could make a certificate with another key for an approved session); members do t
   record a reset, and history is only what the vault or other members can give. The new root is dated
   now, or 1 ms after the last known root (the pinned and the served one) if that is later; a root
   dated more than 24 hours ahead is no known root. It needs another key than the known root has, that
-  of a new sign-in: with the same key everything revoked and disputed under it would go on. Only if nothing was revoked may the same key make a root
-  again: if the provider lost the statements, or to take away a backup key at a provider that takes no
-  revocations (§4.9.4). A device
+  of a new sign-in: with the same key everything revoked and disputed under it would go on (only if the
+  provider lost the statements and nothing was revoked may the same key make a root again). A device
   that is served only a root it ignores waits for approval; it does not publish a first root.
 
 **Getting a revocation to others.** A provider can withhold a revocation from those who have not
