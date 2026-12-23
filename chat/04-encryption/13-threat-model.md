@@ -72,8 +72,11 @@ Not protected against:
   - *Writing as the user.* It can sign messages with a session it made. If its accomplice is in the
     channel, they are encrypted properly, but clients mark them as sent from a device that isn't approved
     (§4.8.3). It can avoid that mark together with the channel's host, which dates messages: by a date from
-    before the root, or from before a device was signed out. Alone, by not answering, it gets the mild
-    mark instead. The message is never shown as verified while it is not known to be approved. A host
+    before the first root, or from before a device was signed out. Alone, by not answering or with a new
+    root, it gets the mild mark instead. To somebody who never saw the author's root it can also say
+    that there are no approvals, or show a root of its own dated after the message: then the message
+    counts as verified (trust on first use, §4.8.3). To others it is never shown as verified while it is
+    not known to be approved. A host
     alone can only date a message of a signed-out device late, which gives it a mark it does not deserve.
     Reactions carry no mark.
   - *Members from before approvals.* A device that was in a group when a client first ran with

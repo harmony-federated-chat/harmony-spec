@@ -97,17 +97,29 @@ A device counts as approved for a message if one of these holds:
 - it is this device, or it is approved now;
 - the author has no root, and the client never saw one (an older server, a bot). Once a root was
   pinned, statements without one, or with an older one, count as withheld: the pin decides;
-- the message is from before the root in force: from before the author had approvals, or from before
-  a fresh start;
+- the message is from before the first root of the author that this client saw: from before the
+  author had approvals;
+- it is from between that root and the one in force, and the device was approved under an earlier root
+  that this client saw, until the message was sent. A client keeps with the pin (§4.2.7) the date of
+  the first root and the devices that lost their approval by a revocation or a new root, with the date
+  of that; it may limit them to the 500 latest. Of another device the result is *not known*, not
+  *unapproved*: the client may not have looked at the author in between, and a fresh start must not
+  accuse the author's old devices. A client that never saw the earlier root cannot tell, and takes
+  the message for one from before the approvals;
 - it was approved when it sent and signed out later: it is approved if the revocations dated after the
   message are left out. As clocks differ, a revocation up to an hour older than the message is left
   out, too.
 
 The result is *not known* while the provider has not answered, and for a key that is disputed or doubted
-because of a message (§4.2.7). Before a client says *unapproved*, it MUST have the provider's answer to a
+because of a message (§4.2.7). A client that limits what it keeps or evaluates MUST take what it dropped
+or left out for *not known* as well. A mark that is shown goes only when all that was shown under
+the message's ID is known to be approved: IDs are not signed, and a host can show a forgery and a good
+message under the same one. Before a client says *unapproved*, it MUST have the provider's answer to a
 question asked after the message was sent: a device approved a moment ago is missing in an older copy.
 
 Checking MUST NOT hold up a message, and SHOULD cost little: a device in the pin, or in a copy of
 the statements, needs no question; there is one question at a time for each author, whatever the number of
 their messages; and the pauses grow while a provider does not answer. An answer that is out of date goes
 on counting until the next one is there.
+
+The mark belongs wherever the text of a message is shown, such as in the list of pins.

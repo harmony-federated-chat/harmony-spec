@@ -371,6 +371,7 @@ also for a DM request key (§4.3.8) and for the actor's own devices:
 - A pinned revocation is in force from the start, even if the provider no longer serves it. Members
   so keep the first revocation they accept; a later statement of the revoked key cannot undo it.
 - A newer root clears the pinned revocations and the overfull signers. They belong to the old root.
+  The date of the first root and the devices that were approved stay, for messages from before (§4.8.3).
 - A root that is *older* than the pinned one is refused: a provider cannot roll an actor back
   to devices it had reset.
 - An answer **without a root** for an actor whose root was pinned is refused as well. A device that
