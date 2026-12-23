@@ -100,6 +100,14 @@ opens an envelope:
 Clients encrypt only with the key exported from their own group in its current epoch, never with a
 stored one, and not while the host's answer to an external join is unknown (§4.4.5).
 
+A key from the vault or a device sync MUST NOT be used, shared, synced or backed up while its epoch is
+the one the device's group is in, or a later one: only the group tells the keys of these epochs, and a
+stolen device could send keys for epochs to come. (At the group's own epoch one exception is allowed: a
+received key that already opened an envelope that passed every check may still be used to read.) A client
+MAY keep such a key, and use it like any other once its group is past the epoch, for example after a
+resync (§4.4.7) that skipped it. Where the client derived the key itself, that one counts, whichever came
+first; a received key that differs is not shared, synced or backed up.
+
 Clients request automatically: on joining a community, all key epochs of channels they can
 read (newest first); when opening a channel, the epochs of the loaded page first.
 
