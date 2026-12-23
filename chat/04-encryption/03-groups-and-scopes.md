@@ -67,8 +67,12 @@ If no active group has that scope id, the host sets the channel's `group_id` to 
 sends `mls.group_needed` to one online device in the new `D(g)`, preferring the device of the
 actor who made the change. That device:
 
-1. Creates an MLS group (random 16-byte group id) with itself as the only member and the
-   `harmony_group` extension.
+1. Creates an MLS group with itself as the only member and the `harmony_group` extension.
+   The group id is 16 bytes: 8 random bytes *r*, then the first 8 bytes of
+   SHA-256("harmony group id v1" ‖ 0x00 ‖ *r* ‖ the host's domain). It names the host: a
+   client that knows the group at that host MUST refuse the same id claimed by another host,
+   also while nothing was read or written in the group. Ids of earlier versions are all random
+   and name none.
 2. Registers it with `POST /mls/groups` (§5.10.3), sending the epoch-0 GroupInfo.
 
 The host then sets `group_id` on every channel with that scope id, emits `channel.update`,
