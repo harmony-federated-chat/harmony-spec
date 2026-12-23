@@ -78,3 +78,36 @@ certificate cache (core §9.6, §9.7):
 A signature check that cannot be done yet
 (cert fetch failing) is retried per core §9.6 and the message is held in the pending state
 (§4.10) until a final state is known.
+
+**The device.** A valid certificate says only that the author's home server vouches for the session.
+Clients MUST also check that the session and its identity key were approved by the author (§4.2.7) when
+the message was sent, by `created_at`, or `client_ts` where the host gives none. This also holds for
+edits; of a message and its latest edit the worse result counts. The result is one of:
+
+| Result | Client behaviour |
+|---|---|
+| approved | As the table above says. |
+| unapproved | Show, visibly marked ("Sent from a device that isn't approved"), and never as verified. |
+| not known | Show, not as verified. No mark for the first minute, so that nothing flashes; then a mild one ("Couldn't check this device yet") that goes when the answer comes. |
+
+Such a message is not hidden: a host or provider that withholds statements could otherwise silence people.
+
+A device counts as approved for a message if one of these holds:
+
+- it is this device, or it is approved now;
+- the author has no root, and the client never saw one (an older server, a bot). Once a root was
+  pinned, statements without one, or with an older one, count as withheld: the pin decides;
+- the message is from before the root in force: from before the author had approvals, or from before
+  a fresh start;
+- it was approved when it sent and signed out later: it is approved if the revocations dated after the
+  message are left out. As clocks differ, a revocation up to an hour older than the message is left
+  out, too.
+
+The result is *not known* while the provider has not answered, and for a key that is disputed or doubted
+because of a message (§4.2.7). Before a client says *unapproved*, it MUST have the provider's answer to a
+question asked after the message was sent: a device approved a moment ago is missing in an older copy.
+
+Checking MUST NOT hold up a message, and SHOULD cost little: a device in the pin, or in a copy of
+the statements, needs no question; there is one question at a time for each author, whatever the number of
+their messages; and the pauses grow while a provider does not answer. An answer that is out of date goes
+on counting until the next one is there.

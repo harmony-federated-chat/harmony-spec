@@ -69,6 +69,13 @@ Not protected against:
   - *Slipping a device in.* A server that is also the host can put a session it made into a
     group. Members do not encrypt to it (§4.2.7): they stop sending there and tell the user. That
     is a denial of service, and visible. Clients without this check still send.
+  - *Writing as the user.* It can sign messages with a session it made. If its accomplice is in the
+    channel, they are encrypted properly, but clients mark them as sent from a device that isn't approved
+    (§4.8.3). It can avoid that mark together with the channel's host, which dates messages: by a date from
+    before the root, or from before a device was signed out. Alone, by not answering, it gets the mild
+    mark instead. The message is never shown as verified while it is not known to be approved. A host
+    alone can only date a message of a signed-out device late, which gives it a mark it does not deserve.
+    Reactions carry no mark.
   - *Members from before approvals.* A device that was in a group when a client first ran with
     these checks stays accepted there until the client sees the first root of its actor.
   - *Metadata.* The server sees the statements: which sessions approved which.

@@ -112,7 +112,9 @@ An edit replaces `text`, `embeds` and `mentions`. Attachments can only be remove
   anything else and keep showing the original. This holds for lists, pins and events alike.
 - An edit whose `client_ts` is smaller than that of an edit the client has already seen for the message
   is ignored, and clients that remember the newer one go on showing it. The host can still withhold an
-  edit from a client that has not seen it.
+  edit from a client that has not seen it. So that the edit of a device with a slow clock counts, a
+  client MUST date an edit later than the last edit of that message it has seen, even if its own clock
+  says otherwise.
 - Deletion (by the author, or by a member with `MANAGE_MESSAGES`) removes the message, all its
   edits, reactions and attachment blobs from the host. The host emits `message.delete`.
 - (v0.2) An uploader can delete one of their attachments without deleting the message, to free
