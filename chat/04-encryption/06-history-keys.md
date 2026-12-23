@@ -137,8 +137,11 @@ DM request key (§4.3.8). The same object in an application message `{ "type": "
 the sender as for `device_sync`.
 
 `revocation` (any member to the group) carries a revocation of the sender's own actor or another's
-(§4.2.7): `{ "type": "revocation", "revocation": {...} }`. It proves itself: the receiver evaluates
-it with the actor's statements and pins it if it is surely in force, whoever sent it.
+(§4.2.7): `{ "type": "revocation", "revocation": {...}, "approvals": [ {...} ] }`. `approvals` leads
+from the root to the signer of the revocation: the `root` statement first, then each approval by the
+key the one before it names, the last one naming the signer; 1 to 32 statements, 512 KiB for the whole
+message. Whoever sent it, it is only a reason to ask the actor's provider, and is not pinned (§4.2.7,
+"Getting a revocation to others").
 
 `vault_key` (between devices of the same actor, personal group only) hands on a new vault key
 (§4.9.3): `{ "type": "vault_key", "vault": { "vault_id", "key" } }`. Receivers check the sender as for

@@ -201,11 +201,15 @@ The **vault approver key** is a hybrid key whose seeds are derived from the vaul
 device, or a device that opened the vault with the recovery code or a passkey) can sign with it;
 it only counts once an approved device has approved it with a `vault` statement.
 
-**Evaluation.** Given all statements of an actor (at most 500 are evaluated, in the order the
-provider serves them):
+**Evaluation.** Given all statements of an actor (at most 500 approvals are evaluated, in the order
+the provider serves them; a device named only by a later one is not approved). A statement, approval
+or revocation, whose `issued_at` is more than 24 hours ahead of the reader's clock is ignored until
+then, and never pinned (below):
 
 1. The **root** is the valid `root` statement with the greatest `issued_at` (ties broken by the
-   larger key fingerprint). No valid root: the actor has no approved devices.
+   larger key fingerprint). A `root` statement by the key of the pinned root (below) counts with the
+   pinned date, whatever it says: a key cannot date itself anew. No valid root: the actor has no
+   approved devices.
 2. Statements issued before the root are ignored.
 3. The root key is an approver. Repeat until nothing changes: a `device` or `vault` statement
    whose `signer` is an approver and whose signature verifies by that approver makes its subject
@@ -235,9 +239,9 @@ served in the same list as the approvals:
 - `reason` is `signed_out` or `lost`. It and `issued_at` are for display only.
 - A key MAY revoke itself (a device that signs out). A revocation never voids itself.
 
-**Evaluation with revocations.** At most 50 revocations are evaluated for a root, counted apart from
-the approvals and only if their `signer` has a chain of approvals; revocations of another root are
-ignored. The root is chosen as above; a revoked root stays the start of the tree.
+**Evaluation with revocations.** Revocations are counted apart from the approvals, and only if their
+`signer` has a chain of approvals; revocations of another root are ignored. The root is chosen as
+above; a revoked root stays the start of the tree.
 
 1. A revocation is **in force** if it counts, or if this device pinned it (below).
 2. A statement (an approval or a revocation) **counts** if a counting statement, or being the root,
@@ -254,6 +258,21 @@ a key is approved if a statement that surely counts names it and no possible rev
 A key that is approved only in the possible result is **disputed**: it is not approved. Two devices
 that revoke each other, and nobody can tell who was first, are both disputed. The result depends
 neither on the order of the statements nor on their dates.
+
+*Limits.* A reader checks the signatures of at most 500 served revocations; the first one of every
+`signer` comes before the second one of any. Of those that are surely in force it **keeps** all it
+kept before, then the first one of every signer (of at most 500 signers), then others, up to 25 of a
+signer and 50 besides the first ones. A revocation that does not fit is never ignored, since it may be
+the one that takes a thief's power away: **every** key of the actor is disputed
+
+- while more is served than is checked, and
+- while a signer is **overfull**: one of its revocations was in force and did not fit. That is
+  remembered with the pins, also if the revocation is not served any more. It ends with a new root;
+  when a kept revocation revokes the signer and lists nothing in `keep` that the reader does not have;
+  or when the signer's approval is served and is void.
+
+So one stolen key can stop messages, by name, but cannot keep out the first revocation by another
+device, and that one ends it. Whoever signs a revocation lists in `keep` only what fits.
 
 **Verification by members.** A member MUST check approval for every leaf that its group gains:
 key packages it adds (reconciliation, §4.4.3), `Add` proposals and the leaf of an external
@@ -303,13 +322,14 @@ names the person whose device cannot be checked, and the group stays held. Neith
 group's messages (§4.3.7).
 
 Members **pin** the root of each actor they have checked (its fingerprint and `issued_at`), and with
-it every revocation that was surely in force (at most 50). Every evaluation uses the pinned ones,
+it the revocations they keep (above) and the overfull signers. Only what the provider served is
+pinned, never what came by message (below). A pinned root or revocation that is dated more than 24
+hours ahead, from an older version, is dropped. Every evaluation uses the pinned ones,
 also for a DM request key (§4.3.8) and for the actor's own devices:
 
 - A pinned revocation is in force from the start, even if the provider no longer serves it. Members
   so keep the first revocation they accept; a later statement of the revoked key cannot undo it.
-- A newer root clears the pinned revocations. They named the old root.
-
+- A newer root clears the pinned revocations and the overfull signers. They belong to the old root.
 - A root that is *older* than the pinned one is refused: a provider cannot roll an actor back
   to devices it had reset.
 - An answer **without a root** for an actor whose root was pinned is refused as well. A device that
@@ -324,8 +344,8 @@ host asks the provider of a foreign actor (`GET /approvals/{fid}`, §5.10.7) whe
 appears, again at most every 10 seconds while it is unapproved and active, every 10 minutes while
 an approved one is active, and when a certificate of the actor is invalidated. If
 the provider does not answer, nothing changes. A host keeps the revocations it accepted and pins them
-like a member does; it ignores approvals dated more than 24 hours ahead of its clock and an answer
-with an older root, and approves no device of an actor with more than 50 revocations in force. Only
+like a member does, with the same limits and the overfull signers; it ignores statements dated more
+than 24 hours ahead of its clock and an answer with an older root. Only
 approved devices are in `D(g)` (§4.3.3): unapproved devices get no reconcile lease that adds them, no
 GroupInfo, and their key packages are not handed out. This check does not bind keys (a provider
 could make a certificate with another key for an approved session); members do that.
@@ -370,12 +390,40 @@ could make a certificate with another key for an approved session); members do t
   `passkey`). This requires an earlier `vault` statement.
 - *Starting fresh.* With neither, the user can make the device a new root (`via: reset`,
   `reset: true`, a sensitive action). The actor's other devices are no longer approved, members
-  record a reset, and history is only what the vault or other members can give.
+  record a reset, and history is only what the vault or other members can give. The new root is dated
+  now, or 1 ms after the last known root (the pinned and the served one) if that is later; a root
+  dated more than 24 hours ahead is no known root. It needs another key than the known root has, that
+  of a new sign-in: with the same key everything revoked and disputed under it would go on (only if the
+  provider lost the statements and nothing was revoked may the same key make a root again). A device
+  that is served only a root it ignores waits for approval; it does not publish a first root.
 
 **Getting a revocation to others.** A provider can withhold a revocation from those who have not
-pinned it. Therefore the device that signed one sends it as a `revocation` application message
-(§4.6.5) once to every group it is in, also to a held one, since it is public; and a member that
-processes a commit removing a device fetches the statements of that device's actor again.
+pinned it. Therefore the device that signed one sends it, once the provider has stored it, as a
+`revocation` application message (§4.6.5) once to every group it is in, also to a held one, since it
+is public; and a member that processes a commit removing a device fetches the statements of that
+device's actor again.
+
+Such a message proves that the key of an approved device signed it, not that the provider accepted
+it: a thief can send one, too. It carries the approvals from the root to its signer. A receiver:
+
+1. ignores it if it is malformed, dated too far ahead, not under the root it pinned for the actor, not
+   signed by the end of that chain, pinned or served already, or if it takes no approval away. The
+   approvals in it approve nobody.
+2. otherwise MUST NOT pin it, but treats as disputed the keys that would not be approved if it were in
+   force, and looks at the actor's devices in all its groups again. What is surely in force from the
+   provider goes before it: by a revoked signer it means nothing.
+3. asks the provider for the statements again. An answer to a question asked before the message is not
+   used. With the answer only what the provider serves counts, and what was disputed for the message
+   alone no longer is.
+
+If the answer does not have a statement of the message, its signer (of the first such statement in the
+chain) is **caught**: the receiver ignores what that key adds in later messages under this root. A
+thief alone so causes one pause, until the provider has answered. One exception: if an approval in the
+message that the provider served to this receiver before is missing in the answer, the provider hides
+something, and the keys stay disputed until it is served again or there is a new root.
+
+A receiver keeps at most 16 such revocations of an actor and 4 of a signer. With more, every key of
+the actor is disputed until the answer, and further ones are ignored until then.
 
 **Signing out.** A device that signs out revokes itself and keeps all it approved. Signing out another
 device revokes its key; if the user says it is lost, stolen or not theirs, the backup key is
