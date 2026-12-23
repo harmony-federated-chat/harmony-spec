@@ -136,8 +136,10 @@ Every `POST /me/approvals` is a sensitive action (core §6.6), whatever `via` sa
   since it was made: the one before was deleted then, which was confirmed. With a frozen vault that does
   not follow, as its successor is made without a deletion;
 - a revocation that names no other keys than the caller's own, those of sessions that have ended, and
-  those that an earlier revocation in force names already, if it keeps every statement of theirs that
-  still counts. Here a session has ended also if its certificate has expired and it cannot be used any
+  those that an earlier revocation in force names already, if its `keep` has every statement by each key
+  it names that still counts: approvals, the `vault` statement, and revocations that are not
+  superfluous. Without one of them it takes away more than it names: somebody could so make the backup
+  key count for nothing and then register one of their own as the first. Here a session has ended also if its certificate has expired and it cannot be used any
   more, unlike for a client (§4.2.7): signing it out would need no step-up, either.
 
 In each of these cases the key in a `root` or `device` statement MUST be that of a valid ID-Cert of the
@@ -150,7 +152,12 @@ a revocation and a `vault` statement is refused with `STALE_APPROVALS` if more t
 key would be approved after it: two devices that report different losses at the same moment would
 otherwise leave two.
 
-A statement that is stored already is accepted again and changes nothing.
+If a key signed something after the client read the list, a sign-out needs the step-up for that. The
+client then MUST read the list again; if it has changed, it signs a new revocation that keeps the rest,
+too, and sends that once before it treats the sign-out as not confirmed.
+
+A statement that is stored already is accepted again and changes nothing, also a revocation that is
+superfluous by now.
 
 A revocation MUST take an approval away and MUST NOT leave the caller unapproved, unless the caller
 revokes itself (`VALIDATION_FAILED`). Without any pins, the statements MUST give the same result as with
