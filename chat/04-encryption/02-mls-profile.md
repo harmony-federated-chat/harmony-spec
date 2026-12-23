@@ -494,11 +494,23 @@ replaced as well (§4.9.4).
   request replaces the backup key (§4.9.4). If the statement cannot be stored, for whatever reason but
   a missing confirmation, the client ends the sessions all the same, says that the keys still count, the
   backup key among them, and owes the statement as after a sign-out.
+- *A device that is not approved* can sign no revocation (§4.2.7). It ends the sessions all the same,
+  says that their keys still count, and owes the statement until it is approved itself, also the one
+  for a lost device. It then sends it.
 - *Other hosts.* The client retires the device on every host (§5.10.6), so that they remove it
   before members ask why it is still there.
 
 A client signs no revocation for a provider that does not say that it takes them (`revocations`,
-§5.10.7). It then ends the session as before, says so, and after a loss offers to start fresh.
+§5.10.7). It then ends the session as before, says so, and after a loss offers to start fresh. A loss
+at such a provider still ends the session of every device that was approved through the lost one and
+that the user does not know, as the client told the user it would, though no key is taken away. If
+one of those sessions could not be ended, the client names the device.
+
+A client owes a statement only as long as it keeps its own keys. One that signs out, or whose
+session ends, deletes them and with them what it owed; before the user's own sign-out it warns of
+that. So an approved device also looks once, the first time it is able to, at every other approved
+session, with the check for ended ones below, and revokes the keys of those that have ended. It asks
+the user nothing for that. At a provider that takes no revocations it does not look.
 
 Any revocation but that of the device itself also names the keys of approved sessions that ended
 without one. A session has ended if the provider does not list it any more (core §6.4.1) and
