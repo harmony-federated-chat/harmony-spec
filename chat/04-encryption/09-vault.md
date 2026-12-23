@@ -140,3 +140,15 @@ provider does so 30 days after it is finished. Clients SHOULD show that date (`g
 MUST tell the user before a fresh start that this is what is left, and that the old history can be
 opened with it afterwards. Keys imported from it count as not backed up, so that they are uploaded to
 the new vault.
+
+**After a fresh start** the key of the vault in use is registered again under the new root, also if a lost
+device knows it. While that may be so, the client MUST say it and offer a new backup, and it stops only
+once the new key is the only vault approver key that counts.
+
+- At a provider that takes revocations this is the request above, without a lost device.
+- At another one the client reads the vault, stores what is in it and deletes it (§5.14). In this order,
+  as the key of a vault in use is registered again. If a vault approver key counts after that, the
+  device makes itself the root (`reset: true`), also if it is the root already (§4.2.7): the provider
+  serves only what follows the last root. The user's other devices are to be approved again. Then it
+  makes a vault with a new key. Those who know the root of the same key go on from its first date, so
+  this does not protect against a provider that serves the old statement again.
