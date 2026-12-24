@@ -45,7 +45,7 @@ configurable ones marked (c).
 | Read receipts (v0.2) | `read.update` 1 per 2 seconds per actor per community channel; `read-positions` pages of 100 |
 | Reactions | 10 per 5 seconds per actor |
 | Inbox items | 20 per hour per sender per recipient |
-| DM requests (v0.2) | 30 per hour per sender actor (c), 300 per hour per sending server other than the provider (c), 500 pending items per recipient (c); one message into a channel whose participants are all pending; first message 2000 characters, sealed request 16 KiB |
+| DM requests (v0.2) | 30 per hour per sender actor (c), 300 per hour per sending server other than the provider (c), 500 pending items per recipient (c), counting `dm` items too: beyond it a request is dropped and a `dm` item is refused with `LIMIT_REACHED`; 30 pending `dm` items per sender actor and recipient (c); one message into a channel whose participants are all pending; first message 2000 characters, sealed request 16 KiB |
 | Upload slot validity | 1 hour, then a slot without content is deleted and counts no longer; unattached uploads deleted after 24 hours |
 | Public images | 2 MiB; 200 per owner in use, or not yet used for less than a day, emoji and stickers apart; 20 uploads per minute per actor; those no longer used deleted after 30 days, those never used a day after the upload (§5.12) |
 | Upload slots | 60 per minute per actor |
