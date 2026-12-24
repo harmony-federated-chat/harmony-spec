@@ -166,7 +166,8 @@ purpose, the **DM request key**, which nobody but the recipient's approved devic
   A receiver MUST check that the sender is a device of its own actor.
   A device verifies the served statement like a sender before it goes by it, and deletes no private
   key because of it, except one it made itself and has not published: a request in the inbox may be
-  sealed to any other.
+  sealed to any other. A device publishes a key it could not publish again instead of making
+  another, and SHOULD keep at least the last four published keys, dropping unpublished ones first.
 - **Rotation.** Whenever a device of the actor is retired (§5.10.6), its session ends, or
   approvals are reset (§4.2.7), the provider unpublishes the actor's key before it announces the
   change (`device.remove`, `device.reset`). An approved device that finds no published key, on
