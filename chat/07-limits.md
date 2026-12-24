@@ -43,7 +43,8 @@ configurable ones marked (c).
 | Inbox items | 20 per hour per sender per recipient |
 | DM requests (v0.2) | 30 per hour per sender actor (c), 300 per hour per sending server other than the provider (c), 500 pending items per recipient (c); one message into a channel whose participants are all pending; first message 2000 characters, sealed request 16 KiB |
 | Upload slot validity | 1 hour; unattached uploads deleted after 24 hours |
-| Public images | 2 MiB |
+| Public images | 2 MiB; 200 per owner (c), emoji and stickers apart; 20 uploads per minute per actor (c) |
+| Upload slots | 60 per minute per actor (c) |
 | Slow mode | 0–21600 seconds |
 | Member timeout | at most 28 days |
 | Audit log retention | 90 days (c), at least 7 |
