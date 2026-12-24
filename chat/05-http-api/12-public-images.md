@@ -15,5 +15,9 @@ Community icons, group DM icons and avatars are not encrypted.
 The server MUST verify the content type by magic bytes and SHOULD re-encode to WebP ≤ 1024 px.
 
 (v0.2) When an avatar, banner, community or group DM icon, or persona picture is replaced or
-cleared, the server deletes the old image once nothing current refers to it (no profile,
-community, DM or current persona certificate on this server). Unreferenced images are not kept.
+cleared, and nothing current refers to the old image any more (no profile, community, DM or
+current persona certificate on this server), the server keeps it for 30 days from then, the longest
+life of a persona certificate that another server may hold, and then deletes it. An image that is
+used again meanwhile is kept. An uploaded image that is never used is deleted in the same way. The
+server cannot see what other servers refer to: an image that only they still name, for example as
+the URL of a webhook's picture there, is deleted like any other unused one.
