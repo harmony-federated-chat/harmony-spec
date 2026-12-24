@@ -55,6 +55,12 @@ A repeated `client_ref` returns `200` with the stored envelope.
 `POST /channels/{cid}/messages/{mid}/edits` (S, author of `mid`, `SEND_MESSAGES`): envelope with
 `kind: "edit"`, `target_id: mid`. Same checks as sending. Emits `message.update`. → `201`.
 
+For a message in a thread the permissions are those of sending to the thread instead
+(`SEND_MESSAGES_IN_THREADS`, and `MANAGE_THREADS` if it is locked, §2.18.2). An edit that adds
+attachments is subject to the host rules on attachments (§2.15a), counted with those the message
+already has. In a DM whose other participants are all pending, an edit counts as a further message
+and is refused (`DM_REQUEST_PENDING`). Slow mode and the other host rules do not apply to edits.
+
 #### 5.9.4 Reactions
 
 | Method, path | Auth | Request → Response |

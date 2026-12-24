@@ -80,6 +80,12 @@ The effective overwrite list of a channel is the parent category's `overwrites` 
 channel that inherits from a category that does not exist is hidden from everyone but the owner and
 administrators.
 
+A change of the overwrites in force (also by creating a channel with overwrites, syncing it or
+moving it) changes a bit of a role or member if the bit is newly allowed or denied, or no longer
+is, including when an overwrite is removed. For each changed bit the caller MUST hold it in the
+channel, and the role or member MUST be below the caller (§2.3); a caller's own member overwrite
+needs only the first. The owner is exempt. The host refuses with `ROLE_HIERARCHY`.
+
 #### 2.5.4 Resolution
 
 Given base permissions `P` and the effective overwrite list of a channel:
