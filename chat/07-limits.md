@@ -17,8 +17,9 @@ configurable ones marked (c).
 | Attachment size (ciphertext) | 25 MiB (c) |
 | Attachment storage per actor per host (v0.2) | 1 GiB (c), and per actor by the host's administrators; 0 = no limit (§5.11.1) |
 | Embeds per message | 5 |
-| Edits kept per message | 100 (c): the first and the latest ones |
-| Member changes (`PATCH` of a member) | 60 per minute per actor (c) |
+| Edits kept per message | 100: the first and the latest ones |
+| Member changes (`PATCH` of a member) | 60 per minute per actor; 600 where the actor has `MANAGE_ROLES` |
+| Overwrites per channel or category | 100 (§2.5.3) |
 | Gateway events kept for a resume, per session | 8 MiB (c) |
 | Reactions per message | 20 distinct tags |
 | Community name, channel name, role name | 100 characters |
@@ -45,9 +46,9 @@ configurable ones marked (c).
 | Reactions | 10 per 5 seconds per actor |
 | Inbox items | 20 per hour per sender per recipient |
 | DM requests (v0.2) | 30 per hour per sender actor (c), 300 per hour per sending server other than the provider (c), 500 pending items per recipient (c); one message into a channel whose participants are all pending; first message 2000 characters, sealed request 16 KiB |
-| Upload slot validity | 1 hour; unattached uploads deleted after 24 hours |
-| Public images | 2 MiB; 200 per owner (c), emoji and stickers apart; 20 uploads per minute per actor (c) |
-| Upload slots | 60 per minute per actor (c) |
+| Upload slot validity | 1 hour, then a slot without content is deleted and counts no longer; unattached uploads deleted after 24 hours |
+| Public images | 2 MiB; 200 per owner in use, or not yet used for less than a day, emoji and stickers apart; 20 uploads per minute per actor; unused ones deleted after 30 days (§5.12) |
+| Upload slots | 60 per minute per actor |
 | Slow mode | 0–21600 seconds |
 | Member timeout | at most 28 days |
 | Audit log retention | 90 days (c), at least 7 |

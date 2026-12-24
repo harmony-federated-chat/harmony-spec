@@ -15,5 +15,6 @@ members when one is set or cleared.
 
 A timeout belongs to the community and the person, not to the membership: leaving (or being
 removed) does not end it. The person may join again, but cannot post until it ends; it can be
-cleared also while they are away. While timed out, a member can also neither start nor rename a
+cleared also while they are away. A timeout does not hold the community's owner: a timed-out member
+who becomes the owner can post. While timed out, a member can also neither start nor rename a
 thread.

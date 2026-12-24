@@ -83,8 +83,13 @@ administrators.
 A change of the overwrites in force (also by creating a channel with overwrites, syncing it or
 moving it) changes a bit of a role or member if the bit is newly allowed or denied, or no longer
 is, including when an overwrite is removed. For each changed bit the caller MUST hold it in the
-channel, and the role or member MUST be below the caller (§2.3); a caller's own member overwrite
-needs only the first. The owner is exempt. The host refuses with `ROLE_HIERARCHY`.
+channel. If the change newly denies a bit of a role or member, or no longer allows one, the role or
+member MUST also be below the caller (§2.3); a caller's own member overwrite is exempt from this.
+Newly allowing a bit, and no longer denying one, takes nothing from anybody and needs no rank. The
+owner is exempt from both. The host refuses with `ROLE_HIERARCHY`.
+
+A channel or category has at most 100 overwrites. A longer list is refused unless it is no longer
+than the one it replaces.
 
 #### 2.5.4 Resolution
 
