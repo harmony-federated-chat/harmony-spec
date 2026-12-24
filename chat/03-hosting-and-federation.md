@@ -76,8 +76,10 @@ To start a DM with `bob@other.example`, Alice's client:
 Bob's clients read the inbox when they connect and whenever the provider sends `inbox.item`.
 For each item they check the DM on the named host with an FSAT (`GET /dms`), add it to the DM
 list, connect to that host (§3.1) and delete the item. A client connects by itself only to the
-sender's server or to a host already in its space list; an item that names another host stays
-in the inbox.
+sender's server or to a host already in its space list. An item that names another host is shown
+to the user as a message request (§3.3.1) that names that host, and the client connects there only
+when the user accepts it. The `host` of an item is the server the DM is on, which for a group DM
+need not be the sender's.
 
 If Alice and Bob start a DM at the same moment, each creates one on their own host before
 seeing the other's inbox item, and two `dm` channels connect the same pair. The one with the
