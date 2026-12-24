@@ -164,6 +164,9 @@ purpose, the **DM request key**, which nobody but the recipient's approved devic
   personal group (§4.3.7) in `device_sync` part 0 (`request_key`: `{ "key_id", "public": b64u, "private": b64u }`,
   §4.6.5) and in a `request_key` application message to the personal group whenever it changes.
   A receiver MUST check that the sender is a device of its own actor.
+  A device verifies the served statement like a sender before it goes by it, and deletes no private
+  key because of it, except one it made itself and has not published: a request in the inbox may be
+  sealed to any other.
 - **Rotation.** Whenever a device of the actor is retired (§5.10.6), its session ends, or
   approvals are reset (§4.2.7), the provider unpublishes the actor's key before it announces the
   change (`device.remove`, `device.reset`). An approved device that finds no published key, on
