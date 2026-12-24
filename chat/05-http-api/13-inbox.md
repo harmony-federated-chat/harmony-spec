@@ -27,7 +27,8 @@ whichever kind the sender posted; it always answers `202` with an empty body. It
 `{ "id", "from", "kind": "dm" | "dm.request", "host", "channel_id", "channel_type", "created_at",
 "ignored": bool, "request"?: {...}, "from_profile"?: { "display_name", "avatar" } }`
 
-`from_profile` is set only for senders of this server. For `dm.request` the provider also
+`from_profile` is set only for senders of this server, and not for one who presents a persona in
+that DM when the DM is on this server. A client shows the name sealed in the request over it. For `dm.request` the provider also
 limits (§7): requests per sender actor, per sending server (other servers), and the pending
 items per recipient (further ones are dropped silently like blocked ones).
 

@@ -167,7 +167,8 @@ dropped.
 (migration). Clients treat a DM they already have as accepted, whatever an item says.
 
 **Personas.** A DM created as a persona (§2.11.5) carries the persona certificate in the same
-`POST /dms`. The request's `display_name` is then the persona's name, never the root profile's, and
+`POST /dms`. The request's `display_name` is then the persona's name (absent for a persona without
+one), never the root profile's, and
 `GET /dms` shows the certificate in `personas` to the pending participant as it does to others.
 
 **Is this DM a request?** `GET /dms` marks channels where the caller has not accepted yet with
