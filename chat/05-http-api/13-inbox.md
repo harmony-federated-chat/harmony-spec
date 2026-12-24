@@ -15,6 +15,8 @@ The provider drops items from actors the recipient blocked and rate-limits per s
 recipient's client checks the item by fetching `GET /dms` on the named host (with an FSAT) and
 then adds the DM to its space list. Inbox items carry no message content (v0.2: except the sealed
 first message of a request, §4.3.8).
+`host` is a domain with an optional port, at most 253 characters; the provider refuses anything
+else and clients ignore such an item.
 
 **v0.2: requests.** `POST /inbox/{fid}` also takes `{ "kind": "dm.request", "host",
 "channel_id", "channel_type": "dm" | "group_dm", "request"?: { "key_id", "kem_output": b64u,
