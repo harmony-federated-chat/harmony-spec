@@ -42,7 +42,7 @@ envelope; the content is inside `ciphertext`.
 | `group_id`, `epoch` | b64u, epoch | MLS group and epoch whose history key encrypts `ciphertext` (§4.6). |
 | `nonce` | b64u | 24-byte XChaCha20-Poly1305 nonce, random. |
 | `ciphertext` | b64u | §4.7. |
-| `client_ref` | b64u | 16 random bytes chosen by the sender. Idempotency key: the host MUST treat a second envelope with the same `(author, channel_id, client_ref)` as a retry and return the stored one. |
+| `client_ref` | b64u | 16 random bytes chosen by the sender. Idempotency key: the host MUST treat a second envelope with the same `(author, channel_id, client_ref)` as a retry and return the stored one. A client SHOULD keep it for every new attempt at the same message, also one the user starts after an answer was lost. |
 | `client_ts` | ts | Sender clock. The host MUST reject envelopes more than 5 minutes off its own clock. |
 | `attachment_ids` | ULID[] | Attachment blobs referenced (§5.11). The host uses it for access control and garbage collection. |
 | `mention_hints` | object? | Cleartext copy of the mentions, so the host can count unread mentions and notify offline members (Q4). `null` for edits without mention changes and for reactions. |
