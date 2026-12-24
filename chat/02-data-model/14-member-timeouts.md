@@ -12,3 +12,8 @@ every other action stay possible. A timeout lasts at most 28 days, ends by itsel
 cleared early. It needs `KICK_MEMBERS` and the role hierarchy of §2.3 (the owner cannot be timed
 out), and is recorded in the audit log. The host sends `member.timeout` to the community's
 members when one is set or cleared.
+
+A timeout belongs to the community and the person, not to the membership: leaving (or being
+removed) does not end it. The person may join again, but cannot post until it ends; it can be
+cleared also while they are away. While timed out, a member can also neither start nor rename a
+thread.
