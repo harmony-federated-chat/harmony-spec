@@ -204,7 +204,7 @@ device or a vault approver key, never both: the provider refuses the second role
 never give it one. If a list has such a key all the same, it can do no more than either can, and a
 revocation takes both roles away.
 
-**Evaluation.** Given all statements of an actor (at most 500 approvals are evaluated, in the order
+**Evaluation.** Given all statements of an actor (at most 700 approvals are evaluated, in the order
 the provider serves them; a device named only by a later one is not approved). A statement, approval
 or revocation, whose `issued_at` is more than 24 hours ahead of the reader's clock is ignored until
 then, and never pinned (below):
