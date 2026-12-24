@@ -37,6 +37,7 @@ configurable ones marked (c).
 | Keys per `history_share` / `device_sync` message | 1000 |
 | Targeted application messages per sender per epoch | 500 |
 | Device statements evaluated per actor (§4.2.7) | 500 approvals (c); 500 revocations checked (c); kept per root, not counting superfluous ones: 25 revocations per signer and 50 besides the first of each signer (c), and 50 per signer that wait for the date of the one in their place (c); each of at most 32 keys and 500 kept statements |
+| Size of the approvals a provider keeps per actor since the newest root (§4.2.7) | 1 MiB; revocations not counted |
 | Statements dated ahead of the clock (§4.2.7) | 24 hours (c) |
 | `revocation` message (§4.6.5) | 32 approvals, 512 KiB; 16 waiting per actor, 4 per signer (c) |
 | Vault records | 50 per request, 100 000 total per actor |

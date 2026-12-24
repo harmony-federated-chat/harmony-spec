@@ -121,8 +121,9 @@ through core §9.7 status checks (§3.2), so a missed retire call only delays re
 (`VALIDATION_FAILED`) and that, evaluated together with the stored ones, each takes effect
 (`SIGNATURE_INVALID` otherwise). It knows which statement came first, so it evaluates with the stored
 revocations in force as pinned (§4.2.7). It MUST refuse a statement whose `issued_at` is more than
-24 hours ahead of its clock (`VALIDATION_FAILED`), and more than 500 approvals since the newest root
-(`LIMIT_REACHED`). A `root` when the actor has one needs `reset: true`
+24 hours ahead of its clock (`VALIDATION_FAILED`), and more than 500 approvals since the newest root,
+or approvals since then of more than 1 MiB together (`LIMIT_REACHED`; revocations are not
+counted, so taking a device away stays possible). A `root` when the actor has one needs `reset: true`
 (`ALREADY_EXISTS` otherwise). The provider stores all statements of a request or none.
 
 Every `POST /me/approvals` is a sensitive action (core §6.6), whatever `via` says, except for:
