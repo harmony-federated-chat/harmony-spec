@@ -17,6 +17,9 @@ configurable ones marked (c).
 | Attachment size (ciphertext) | 25 MiB (c) |
 | Attachment storage per actor per host (v0.2) | 1 GiB (c), and per actor by the host's administrators; 0 = no limit (§5.11.1) |
 | Embeds per message | 5 |
+| Edits kept per message | 100 (c): the first and the latest ones |
+| Member changes (`PATCH` of a member) | 60 per minute per actor (c) |
+| Gateway events kept for a resume, per session | 8 MiB (c) |
 | Reactions per message | 20 distinct tags |
 | Community name, channel name, role name | 100 characters |
 | Channels and categories per community | 500 |

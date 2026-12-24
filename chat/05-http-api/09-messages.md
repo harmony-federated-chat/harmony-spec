@@ -19,7 +19,10 @@ Query: exactly one of `before`, `after`, `around` (message id; none = latest), a
 
 `GET /channels/{cid}/messages/{mid}` → one envelope with `latest_edit` and `reactions`.
 
-`GET /channels/{cid}/messages/{mid}/edits` → `{ "items": [Envelope] }` all revisions, ascending.
+`GET /channels/{cid}/messages/{mid}/edits` → `{ "items": [Envelope], "next": string? }` the kept
+revisions, ascending, in pages: query `limit` (1 to 100, default 100) and `after` (the `next`
+of the page before). A server keeps at most 100 edits of a message (§7), always the first and
+the latest; what a dropped edit attached stays with the message.
 
 `GET /channels/{cid}/messages/{mid}/reactions/{tag}` → `{ "items": [ { "fid": FID } ], "next" }`
 (cursor `after` = FID).
