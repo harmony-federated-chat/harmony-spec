@@ -20,10 +20,16 @@ see as `offline`.
 
 A connection has no status until its first `presence.set` (§6.5) and does not count for the
 actor's presence until then: others see what the actor's other connections give, else `offline`.
-A client MUST send `presence.set` with the status the user wishes, also `online`, right after
-`ready`, on each host. A connection of a bot counts as `online` from the start. A resumed
-connection keeps its status. Being connected, which decides about push notifications (§2.21),
-does not depend on the status.
+A client MUST send `presence.set` with the status the user wishes, also `online`, on each host,
+right after `ready` and again after a resume: a resumed connection has no status either, as the
+wish may have changed while it was down. A connection of a bot counts as `online` from the
+start; a bot SHOULD send `presence.set` all the same, as a host may not know a bot of another
+server as one. Being connected, which decides about push notifications (§2.21), does not depend
+on the status. A host tells others about an actor's presence only when what they see changes.
+
+A resumed session keeps its `focus` (§6.5), so the `presence.update` events of the time it was
+down are replayed to it. A client MUST send `focus` again on a new session, and SHOULD after a
+resume, as it may have changed meanwhile.
 
 Typing and presence are plaintext metadata, not encrypted.
 
