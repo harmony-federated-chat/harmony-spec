@@ -18,6 +18,13 @@ Presence: `{ "fid": FID, "status": "online" | "idle" | "dnd" | "offline" }`, tra
 host from the actor's gateway connections to that host. A client sets `invisible`, which others
 see as `offline`.
 
+A connection has no status until its first `presence.set` (§6.5) and does not count for the
+actor's presence until then: others see what the actor's other connections give, else `offline`.
+A client MUST send `presence.set` with the status the user wishes, also `online`, right after
+`ready`, on each host. A connection of a bot counts as `online` from the start. A resumed
+connection keeps its status. Being connected, which decides about push notifications (§2.21),
+does not depend on the status.
+
 Typing and presence are plaintext metadata, not encrypted.
 
 #### 2.10.1 Read receipts (v0.2)

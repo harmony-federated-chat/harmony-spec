@@ -192,6 +192,6 @@ auto-archive time (§2.18.4); clients derive that from `last_activity_at`.
 | `t` | `data` | Effect |
 |---|---|---|
 | `focus` | `{ "community_id": ULID? }` | Receive `typing.start` and `presence.update` for this community (one at a time; `null` = none). DMs are always focused. |
-| `presence.set` | `{ "status": "online" \| "idle" \| "dnd" \| "invisible" }` | Sets this connection's status. The actor's status on a host is the most active status of its connections (`online` > `dnd` > `idle`), or `offline` if all are `invisible` or none exists. |
+| `presence.set` | `{ "status": "online" \| "idle" \| "dnd" \| "invisible" }` | Sets this connection's status (§2.10); a new connection has none, so clients send it after every `ready`. The actor's status on a host is the most active status of its connections that have one (`online` > `dnd` > `idle`), or `offline` if all are `invisible` or there are none. |
 
 Typing is sent over HTTP (§5.8) so it shares the permission checks of the REST API.
