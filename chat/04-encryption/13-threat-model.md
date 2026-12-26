@@ -126,6 +126,19 @@ Not protected against:
 - **`READ_MESSAGE_HISTORY` between members of one scope.** Enforced by the host's routing, not
   cryptography (§4.6.3).
 - **Metadata.** Who talks where and when, sizes, membership, names of communities and channels.
+- **What a host learns from emoji used outside their community (v0.2, §2.16.6).**
+  - *That there is one, not which.* The host of the conversation sees attachments of the padded sizes,
+    and how many. A reaction with an attachment is one with an emoji from outside. As the images of
+    emoji are public, the padded size tells it that the emoji is one of those in that range; for a
+    large or animated one these may be few.
+  - *Who joined a reaction* was visible before, by the tag.
+  - *By time.* The host of the emoji's community sees its members fetch images. If it also hosts the
+    conversation, or works with its host, an image that is fetched just before a picture is uploaded
+    gives the emoji away. Clients avoid that by fetching the images when they show the choice.
+  - *Readers.* The host of the emoji's community learns nothing about who reads or when. The host of
+    the conversation sees who fetches the blob, as with any attachment.
+  - *Readers of the message* learn the emoji's id and picture, and so that the sender could see that
+    community. They are not told which community it is.
 - **Compromised devices.** A compromised device reads everything its actor can read, until it
   is revoked and removed. Post-compromise security applies to new epochs after it is removed.
 - **Lost history.** If all of an actor's devices are lost and the vault cannot be unlocked,

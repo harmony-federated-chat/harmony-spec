@@ -43,7 +43,8 @@ blob    = ct_0 || ct_1 || ... || ct_n
 
 The last-chunk flag prevents truncation. `sha256` in the AttachmentRef is over `blob`. The
 receiver checks `sha256` before decrypting, then decrypts chunk by chunk (streaming).
-Thumbnails and embed images use the same scheme with their own keys.
+Thumbnails, embed images and the pictures of emoji use the same scheme with their own keys; the
+latter are padded first (§2.16.6).
 
 #### 4.7.4 Reactions
 
@@ -55,7 +56,10 @@ reaction_tag = first 16 bytes of HMAC-SHA256(tag_key, UTF-8 JCS(emoji object))
 ```
 
 where `(g_t, e_t)` are the target message's group and epoch. For a custom emoji (§2.16.4) the
-tag is computed over `{"custom":{"id":<id>}}`, without the name. Every member who can read the
+tag is computed over `{"custom":{"id":<id>}}`, without the name; for one that comes with a picture
+(§2.16.6) over `{"custom":{"digest":<digest>,"id":<id>}}`, with the picture's `digest`. So two
+people count as the same reaction only if they see the same picture: nobody can put another picture
+under an `id` and collect the reactions of others. Every member who can read the
 target computes the same tag for the same emoji. The reaction envelope itself is encrypted with
 the current epoch key like any envelope. The host stores one reaction per `(message, tag,
 actor)` and returns counts per tag with one sample envelope (§2.9.1).

@@ -88,13 +88,16 @@ The decrypted content contains a signed payload (§4.8.2). Its `body` depends on
 | `silent` | bool | No notification for mentioned members. |
 | `command` | object? | (v0.2, §2.20.4) A bot command invocation: `{ "bot": FID, "name", "options" }`. `text` is then the `/name` fallback. |
 | `sticker` | ULID? | (v0.2, §2.16) The id of a sticker of the community. The message is shown as the sticker. Absent or `null` for ordinary messages. Custom emoji in `text` are written `<:name:id>` (§2.9.6.3, §2.16.4). |
+| `expressions` | object[]? | (v0.2, §2.16.6) ≤ 10. The pictures of custom emoji in `text` that are not of the community the message is in. |
 
-`edit` body: `{ "text": string, "embeds": Embed[], "mentions": object, "kept_attachments": ULID[] }`.
-An edit replaces `text`, `embeds` and `mentions`. Attachments can only be removed: those not in
+`edit` body: `{ "text": string, "embeds": Embed[], "mentions": object, "kept_attachments": ULID[],
+"expressions": object[]? }`.
+An edit replaces `text`, `embeds`, `mentions` and `expressions`. Attachments can only be removed: those not in
 `kept_attachments` are hidden. Only the original author can edit.
 
 `reaction` body: `{ "emoji": { "unicode": "<one emoji grapheme cluster>" } }`, or (v0.2, §2.16)
-`{ "emoji": { "custom": { "id": ULID, "name": string } } }` for an emoji of the community.
+`{ "emoji": { "custom": { "id": ULID, "name": string } } }` for an emoji of the community, with a
+`picture` for one from outside it (§2.16.6).
 
 #### 2.9.3 Replies, edits, deletion
 
@@ -110,6 +113,9 @@ An edit replaces `text`, `embeds` and `mentions`. Attachments can only be remove
   message's channel; a **reaction** only with `kind: "reaction"`, the same `target_id` and channel, the
   `reaction_tag` it is served under and, in `reaction.add`, the `fid` of its author. Clients MUST ignore
   anything else and keep showing the original. This holds for lists, pins and events alike.
+  The emoji in a reaction counts only if its tag, computed as in §4.7.4, is the `reaction_tag`:
+  otherwise a member could show another emoji in the name of everyone who has the reaction. Clients
+  show such a reaction as one they cannot read.
 - An edit whose `client_ts` is smaller than that of an edit the client has already seen for the message
   is ignored, and clients that remember the newer one go on showing it. The host can still withhold an
   edit from a client that has not seen it. So that the edit of a device with a slow clock counts, a

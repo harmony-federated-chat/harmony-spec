@@ -68,7 +68,7 @@ and is refused (`DM_REQUEST_PENDING`). Slow mode and the other host rules do not
 
 | Method, path | Auth | Request → Response |
 |---|---|---|
-| `PUT /channels/{cid}/messages/{mid}/reactions` | S, `VIEW_CHANNEL`; `ADD_REACTIONS` if the tag is new on this message | envelope with `kind: "reaction"`, `target_id: mid`, `reaction_tag` → `201` envelope (or `200` if the caller already reacted with this tag) |
+| `PUT /channels/{cid}/messages/{mid}/reactions` | S, `VIEW_CHANNEL`; `ADD_REACTIONS` if the tag is new on this message | envelope with `kind: "reaction"`, `target_id: mid`, `reaction_tag`, at most one `attachment_ids` entry (§5.11.3) → `201` envelope (or `200` if the caller already reacted with this tag) |
 | `DELETE /channels/{cid}/messages/{mid}/reactions/{tag}/@me` | S | → 204 |
 | `DELETE /channels/{cid}/messages/{mid}/reactions/{tag}/{fid}` | S, `MANAGE_MESSAGES` | → 204 |
 

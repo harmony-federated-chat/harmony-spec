@@ -188,7 +188,7 @@ The host stores ciphertext and metadata only. The host sees:
 | Typing, presence, read state | History keys, MLS epoch secrets, vault contents |
 | MLS group membership (handshake messages are public, §4.2) | |
 | Reported messages, after a member reports them (§4.11) | |
-| Custom emoji and stickers: names, descriptions and the public images (§2.16); pins: channel, message id, who pinned and when (§2.17) | That a message uses an emoji or is a sticker; reactions with custom emoji (all inside the ciphertext) |
+| Custom emoji and stickers: names, descriptions and the public images (§2.16); pins: channel, message id, who pinned and when (§2.17) | That a message uses an emoji or is a sticker; reactions with custom emoji (all inside the ciphertext; what the host sees of an emoji from outside the community: §4.13) |
 | Thread and forum post names, who started them, archive and lock state, the message a thread started from, and which thread each message belongs to (`thread_id`, §2.18) | The messages in a thread and a forum post's first message (all ciphertext, like any message); the thread's read positions are visible like channel ones |
 | Custom status (text, emoji, expiry) and activity (§2.19), shown with presence | (nothing: both are plaintext by design) |
 | Push subscriptions (endpoint and keys of each device, §2.21.1), notification settings (§2.21.3), and the timing and size of every push: *that* something happened in a channel and when | Message text, names and the sender (the push payload is content-free, §2.21.5). The push service sees only the endpoint, timing and the encrypted payload size, never the channel or kind |

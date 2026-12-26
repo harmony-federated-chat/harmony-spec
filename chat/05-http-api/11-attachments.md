@@ -61,3 +61,19 @@ A client that finds an `AttachmentRef` in a message whose id is not in the messa
 `attachment_ids` MUST NOT try to download it, and SHOULD show it as a deleted file in place of
 the attachment (keeping the message's text). `GET /attachments/{id}/content` of a deleted upload
 returns 404 `NOT_FOUND`.
+
+#### 5.11.3 Attachments of reactions (v0.2)
+
+A reaction may have one attachment, the picture of its emoji (§2.16.6). It is either
+
+- an upload of the caller that belongs to no message yet, with all the rules for the attachments of a
+  message: `ATTACH_FILES` and the host auto-moderation (§2.14); or
+- the attachment of a reaction with the same `reaction_tag` on the same message. The caller then
+  uploads nothing, and only the rules for reactions apply.
+
+Anything else is refused with `VALIDATION_FAILED`, also if the attachment went in the meantime. The
+host keeps the blob as long as one reaction that names it exists, and deletes it with the last one, or
+with the message. It keeps counting for whoever uploaded it.
+
+An attachment that belongs to a message, edit or reaction cannot be attached to another one in any
+other way. The host MUST check this when it stores the envelope.
