@@ -36,9 +36,10 @@ Both members of the object are optional; the whole value is the actor's `Status`
 - **Emoji.** Either `{ "unicode": "🙂" }` (one emoji sequence, at most 32 bytes in UTF-8) or
   `{ "custom": { "community_id": ULID, "id": ULID, "name": string } }`, an emoji of a community
   of this host that the actor is a member of (§2.16; the host checks that it exists and the
-  actor is a member, `VALIDATION_FAILED` otherwise). A viewer who cannot see that community, or
-  if the emoji was deleted since, shows `:name:`. A client MUST NOT fetch an image from anywhere
-  but the community's host.
+  actor is a member, `VALIDATION_FAILED` otherwise, with `details.field` `"emoji"`). The picture
+  is public on the community's host, so viewers who are not members of the community may see it;
+  a viewer shows `:name:` only when the picture cannot be fetched, for example because the emoji
+  was deleted since. A client MUST NOT fetch an image from anywhere but the community's host.
 - **Activity.** `kind` is one of `playing`, `listening`, `watching` and `working_on`; `text` is
   1 to 128 characters. A client renders it as "Playing Chess", "Listening to …", "Watching …"
   and "Working on …". There is one activity at a time and it has no expiry; the actor clears it.
@@ -48,7 +49,9 @@ Both members of the object are optional; the whole value is the actor's `Status`
 
 Each host stores the `Status` of the actors that use it, like read-receipt settings (§2.10.1):
 a client sends a change to every host it uses (`PUT /me/status`, §5.18) and again to a host it
-connects to later. The status of an actor of another server (a guest of this host) is stored by
+connects to later. A host takes only emoji of its own communities: a client sends a
+host that does not know the emoji the status without it, with `:name:` as the `text` if there
+was none. The status of an actor of another server (a guest of this host) is stored by
 this host in the same way; hosts do not exchange it with each other, so there is nothing new
 between servers. Whoever may see an actor's presence on a host sees the status of that host.
 
