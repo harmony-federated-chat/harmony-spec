@@ -167,7 +167,10 @@ envelope's `attachment_ids`.
   if a frame (a GIF image descriptor, an APNG `fcTL`, a WebP `ANMF`, or the bitstream inside one) is
   not wholly within the picture's size, or if it has more than 512 frames (so at most 2^25 pixels
   in all). The size in the head of a file alone says nothing: browsers make room for a frame that is
-  bigger. Hosts apply the same to animated emoji and stickers when they are uploaded;
+  bigger. Refused too is what readers do not all read as long as it says: a GIF graphic control block
+  whose length is not 4, a block of a `NETSCAPE2.0` or `ANIMEXTS1.0` extension shorter than 3 bytes,
+  a PNG `acTL` or `fcTL` and a WebP `VP8X` that are not of their fixed sizes. Hosts apply the same to
+  animated emoji and stickers when they are uploaded;
 - show it only in the message or reaction it came with. It MUST NOT take the place of an emoji of the
   conversation's community with the same `id`, and is never offered for choosing.
 

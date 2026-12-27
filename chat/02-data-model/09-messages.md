@@ -56,7 +56,7 @@ The host additionally returns, on messages it serves (not part of the signed dat
 | Field | Type | Notes |
 |---|---|---|
 | `latest_edit` | Envelope? | The newest `edit` envelope for this message. |
-| `reactions` | ReactionSummary[] | `{ "tag": b64u, "count": number, "me": bool, "sample": Envelope, "samples": Envelope[] }`. `sample` is one `reaction` envelope with that tag, so the client can decrypt the emoji. (v0.2) `samples` starts with it and has up to 3, oldest first: the oldest reaction for each attachment (§5.11.3), so that readers have others to try if a picture does not open. |
+| `reactions` | ReactionSummary[] | `{ "tag": b64u, "count": number, "me": bool, "sample": Envelope, "samples": Envelope[] }`. `sample` is one `reaction` envelope with that tag, so the client can decrypt the emoji. (v0.2) `samples` starts with it and has up to 10, oldest first: the oldest reaction for each attachment (§5.11.3), so that readers have others to try if a picture does not open. |
 
 #### 2.9.2 Content (inside the ciphertext)
 
