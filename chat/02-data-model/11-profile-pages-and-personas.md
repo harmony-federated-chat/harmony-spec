@@ -179,7 +179,8 @@ that would mean leaving them out or confirming those of a revoked device.
 **Writing.** `PUT /me/profile` (§5.2) stores a signed profile. The provider checks the caller, the
 limits, that the pictures exist, the time, and the signature against a certificate that is valid now
 and not revoked (as for an envelope, §4.8.1), and that `version` is higher than that of every signed
-profile it had of this actor (`STALE_PROFILE` otherwise). It sets the plain fields from it, so
+profile it had of this actor (otherwise `STALE_PROFILE`, with that highest version as
+`details.version`). It sets the plain fields from it, so
 older clients see the same. `PATCH /me/profile` still works, for older clients and bots: if it
 changes a field, the provider drops `signed`, since it is not the current profile any more, and
 remembers its version.
@@ -188,7 +189,10 @@ remembers its version.
 the actor it asked for; the signature, certificate and session as for a persona certificate (valid at
 `issued_at`, session not revoked by then); the device was approved, as for a message (§4.8.3), except
 that a date before the actor's root, or an actor without a root, does not stand in for an approval:
-`issued_at` is the signer's word, so a provider could plant a device and date its profile back; and
+`issued_at` is the signer's word, so a provider could plant a device and date its profile back. For
+the same reason there is no grace for clocks after a device revocation, and an approval only counts
+if the reader asked for the approvals after it got the statement, or after `issued_at` by more than
+the clocks may differ (5 minutes): a copy from before could lack the revocation of the signer; and
 the time and version. For each actor it stores the newest statement it verified. The result is one of:
 
 | State | When | What is shown |
@@ -196,14 +200,16 @@ the time and version. For each actor it stores the newest statement it verified.
 | verified | everything holds | the fields of the statement, not the plain ones |
 | unsigned | no `signed` | the plain fields, and that they are not signed |
 | invalid | `signed` is malformed, of another actor, or a check of its signer fails | none of the fields: the FID, and that the profile is not right |
-| unchecked | the certificates or approvals could not be fetched yet, no approval of the device is known for that time, or `issued_at` is still in the future | as for unsigned; checked again later |
+| unchecked | the certificates or approvals could not be fetched yet, no approval of the device is known for that time, or `issued_at` is still in the future | the stored statement if there is one, still as verified, and that the present one could not be checked; else as for unsigned; checked again later |
 
 **Older copies.** If a valid `signed` has a lower version than the stored statement, or the same
 version and another content, the reader keeps the stored one. The profile is verified, and the client
 MAY say that the provider serves an older copy (`outdated`). That is no error of the actor's: the
 copy may have been on its way for long, or the server restored from a backup. Before it keeps the stored
-statement, the reader judges its signer again; if the signer's session was revoked by its `issued_at`,
-the reader drops it and takes the served one. A reader that has no stored statement cannot notice that
+statement, the reader judges the signer's device approval again; if the actor's signed statements say
+that the device was not approved at its `issued_at`, the reader drops it and takes the served one. An
+end of the certificate or session that only the provider states is no reason to drop it: the provider
+could date it back to make room for an older profile. A reader that has no stored statement cannot notice that
 a copy is old.
 
 A profile that was signed before and has no signature now is unsigned, and a client SHOULD say
@@ -221,13 +227,14 @@ the highest version its `issued_at` allows: nothing dated before the revocation 
 It does so by itself, but only with values it may sign (below).
 
 **Several devices.** The provider keeps the highest version. A client that gets `STALE_PROFILE` reads
-the profile again, checks it, applies only the fields its user changed, and signs that.
+the profile again, checks it, applies only the fields its user changed, and signs that with a version
+above `details.version`. It ignores a `details.version` that a statement of now cannot follow.
 
 **What a client signs.** Never a value only because the provider sent it. A field may be signed when
 
 1. the user set it on this device,
 2. it is in the actor's own signed profile, which this device verified or made, and whose signer is
-   not revoked, or
+   neither revoked nor without an approval now, by the certificates or the device approvals, or
 3. it was shown to the user as their own, in this client, with this value.
 
 The same goes for a field without a value that the actor's newest signed profile has: the provider alone
@@ -242,6 +249,17 @@ A device that is not approved yet does not sign.
 
 If the provider serves an older or a broken signed profile to the actor's own device, that device
 puts the newest one it knows back, by signing the same fields with a higher version.
+
+**Known limits.**
+
+- A reader that meets an actor for the first time trusts the root and the device approvals that the
+  provider serves, as everywhere (§4.2.7): a provider can invent them, with a profile, or keep back
+  the newest profile or a revocation. It cannot do that unnoticed to readers that know more.
+- When the provider's own certificate is replaced, the actor certificates from before no longer
+  verify. Profiles signed with them are unchecked until a client signs again, which it does only with
+  the next change.
+- Two devices that change the profile in the same moment may both succeed; the higher version stays,
+  without the other's change.
 
 **Copies.** Hosts of communities and DMs keep no copy of a root profile: `Member` has none, and
 readers ask the provider. Names in invites, message requests and notifications are unsigned hints; a
