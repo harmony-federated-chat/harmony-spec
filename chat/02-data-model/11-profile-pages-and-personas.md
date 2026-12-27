@@ -199,7 +199,7 @@ the time and version. For each actor it stores the newest statement it verified.
 | State | When | What is shown |
 |---|---|---|
 | verified | everything holds | the fields of the statement, not the plain ones |
-| unsigned | no `signed` | the plain fields, and that they are not signed |
+| unsigned | no `signed` | the plain fields; whether they are marked as not signed: see below |
 | invalid | `signed` is malformed, of another actor, or a check of its signer fails | none of the fields: the FID, and that the profile is not right |
 | unchecked | the certificates or approvals could not be fetched yet, no approval of the device is known for that time, or `issued_at` is still in the future | the stored statement if there is one, still as verified, and that the present one could not be checked; else as for unsigned; checked again later |
 
@@ -220,6 +220,8 @@ old profile, unnoticed and without end.
 
 A profile that was signed before and has no signature now is unsigned, and a client SHOULD say
 that it was signed before. It is not an error, as an older client of the actor may have changed it.
+A client MAY leave out any mark on a profile that it has never known to be signed: while signed
+profiles are new, most are so.
 
 When a verified statement has no `display_name` and the provider gives the name of the account
 (`name_from_account`), the reader MAY show that name, as an unsigned one.
