@@ -66,4 +66,4 @@ configurable ones marked (c).
 | Bot commands (v0.2) | 100 per bot and community; 10 options per command; name 1–32 characters, description 1–100 |
 | Custom status and activity (v0.2) | text 128 characters; unicode emoji 32 bytes; expiry at most 7 days ahead |
 | History moves (§8.6–§8.10) | archive upload parts 64 MiB; community reservation 7 days; personal archive storage 10 GiB per actor (c) |
-| Push (v0.2) | one subscription per device; endpoint 2048 bytes; one push per device and channel per 30 seconds (c); 5 delivery attempts; TTL 1 hour |
+| Push (v0.2) | one subscription per device; endpoint 2048 bytes; one push per device and channel per 30 seconds, and one at the end of them for what was held back (c); 5 delivery attempts; TTL 1 hour |

@@ -84,6 +84,14 @@ For a new message the host sends one push to each *device* of each recipient whe
    the 30 s window is the default and MAY be changed by the operator). A mention or DM is
    delivered even inside the window when the previous push was only `message`.
 
+If rule 5 alone held a message back, the host SHOULD send one more push for that device and channel
+when the window ends, so that the last messages of a burst are told too. Its kind is the most
+urgent of what was held back. The host checks rules 1 to 4 again at that time, and sends nothing if
+the member has read the channel up to the newest message held back. (Threads have no read marker on
+the host: what was held back in one is always sent.) This push starts a new window, so there are at
+most two in any window. What waits for the end of a window MAY be kept in memory only, and be lost
+when the host restarts.
+
 A message in a thread wakes only the members it mentions. Edits, deletions, reactions and
 webhook messages (§2.20) are not pushed in v0.2. The kinds `call` and `call_end` (incoming calls)
 are defined by [harmony-voice](../../harmony-voice.md) §3.5.
@@ -106,10 +114,16 @@ the writer and the text in the notification. It then:
 
 - checks the message as it does for display: it decrypts it, verifies the signature and the device,
   and follows blocks, mutes, edits and deletions. A persona is shown as the persona, never as its
-  account, and a message request without its text.
-- changes nothing: it sends only `GET` requests, moves no read marker, and stores no MLS state.
-  Where it needs a token that ends the device's earlier one, it takes one only while no other
-  instance of the client can use that session.
+  account, unless the persona has expired and the client shows the account then (§2.11.4). A message
+  request is told without its text.
+- changes nothing: apart from a key trial (core §6.8) it sends only `GET` requests, moves no read
+  marker, and stores no MLS state. It MAY process commits it has not seen, on a copy of the state
+  that it then drops. Where a key trial ends the device's earlier session at a host, it makes one
+  only while no other instance of the client can use that session.
+- asks the author's home server for the certificates and approvals of their devices, as it does while
+  the app is open. That server thereby learns the device's address, and that the message was
+  delivered, also while the app is closed. The client SHOULD keep the answers for as long as they are
+  valid, and contacts no address that the push itself names.
 - shows the text without formatting, with spoilers hidden, and loads no pictures from other places.
 - shows only the kind of the push if any of this fails or takes more than a few seconds.
 - SHOULD let the user choose that notifications show the name only, or neither name nor text.
