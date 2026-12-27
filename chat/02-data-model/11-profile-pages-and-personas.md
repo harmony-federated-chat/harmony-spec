@@ -190,7 +190,8 @@ the actor it asked for; the signature, certificate and session as for a persona 
 `issued_at`, session not revoked by then); the device was approved, as for a message (§4.8.3), except
 that a date before the actor's root, or an actor without a root, does not stand in for an approval:
 `issued_at` is the signer's word, so a provider could plant a device and date its profile back. For
-the same reason there is no grace for clocks after a device revocation, and an approval only counts
+the same reason there is no grace for clocks after a device revocation (nor for the second in which it
+was made), and an approval only counts
 if the reader asked for the approvals after it got the statement, or after `issued_at` by more than
 the clocks may differ (5 minutes): a copy from before could lack the revocation of the signer; and
 the time and version. For each actor it stores the newest statement it verified. The result is one of:
