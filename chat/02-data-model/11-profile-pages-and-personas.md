@@ -54,7 +54,8 @@ fields come from the persona certificate (§2.6, §2.11.4), so a reader needs no
 home server and learns nothing about the actor's other personas. A field the persona lacks is
 empty; it is not filled from the root profile (that would link the two). Display name and bio
 follow the root profile's rules, `avatar` and `banner` are public image IDs on the actor's
-provider (§5.12); the provider checks that they exist when the persona is created or changed.
+provider (§5.12), with the hash of the picture (§2.11.8); the provider checks that they exist when the
+persona is created or changed.
 
 When the user edits a persona, the client signs a new certificate with the new profile for
 every community and DM in which the persona is presented and puts it there (§5.4, §5.6). The
@@ -64,7 +65,9 @@ old certificate stays valid until it expires; hosts keep only the latest.
 
 The certificate statement of §2.6 changes as follows:
 
-- `profile` carries `display_name`, `bio`, `avatar` and `banner` (every field a persona has).
+- `profile` carries `display_name`, `bio`, `avatar` and `banner` (every field a persona has). The
+  two pictures SHOULD be references with a hash (§2.11.8). One without a hash is still valid, and
+  the picture then counts as unsigned.
 - `scope` is `chat:<community id>` or `dm:<channel id>` (§2.11.5).
 - `expires_at` (UTC seconds, required) ends the certificate's validity. The default lifetime a
   client chooses is 14 days, the longest a host accepts is 30 days after `issued_at`. A client
@@ -132,3 +135,108 @@ group. Roles, bans, moderation and reports apply to that `fid`, which is why it 
 profile page next to the persona's name. A persona is a separate name and picture, not
 anonymity. A member's `nick` (when set) takes precedence over the persona's display name in
 that community (§2.6).
+
+#### 2.11.7 Signed profiles (v0.2)
+
+The plain fields of a root profile are the word of the actor's provider. So that a reader can tell
+that a profile is the actor's own, the actor's client signs it. This proves which account a profile
+belongs to, not who the person is: anybody can use the same name and picture.
+
+**Object.** `SignedProfile` is `{ "statement": {...}, "signature": b64u }`. The signature is made
+with the identity key of the session over the canonical JSON of the statement, like that of a
+persona certificate (§2.11.4):
+
+```json
+{ "context": "harmony.profile.v0", "fid": "alice@example.org",
+  "session_id": "a1b2c3", "cert_serial": "1234",
+  "version": 1766800000000, "issued_at": 1766800000,
+  "profile": { "display_name": "Alice", "bio": null,
+               "avatar": "01JE....hash", "banner": null } }
+```
+
+- `context` separates it from everything else the key signs.
+- `profile` has all four fields, with the limits of §2.11.1. `null` says that the actor has none.
+  A picture MUST be a reference with a hash (§2.11.8).
+- `version` rises with every change. A client uses the larger of its clock in milliseconds and the
+  highest version it knows plus one. So a device that knows no earlier version still picks a higher
+  one, and no server has to be asked. `issued_at` is the time of signing in seconds.
+- Neither may be more than 5 minutes in the future, for the provider or a reader.
+- The object is at most 16 KiB.
+
+`bot`, `created_at`, presence and custom status are not covered.
+
+**Writing.** `PUT /me/profile` (§5.2) stores a signed profile. The provider checks the caller, the
+limits, that the pictures exist, the time, and the signature against a certificate that is valid now
+and not revoked (as for an envelope, §4.8.1), and that `version` is higher than that of every signed
+profile it had of this actor (`STALE_PROFILE` otherwise). It sets the plain fields from it, so
+older clients see the same. `PATCH /me/profile` still works, for older clients and bots: if it
+changes a field, the provider drops `signed`, since it is not the current profile any more, and
+remembers its version.
+
+**Reading.** A reader gets the profile from the actor's provider and checks `signed` itself: `fid` is
+the actor it asked for; the signature, certificate and session as for a persona certificate (valid at
+`issued_at`, session not revoked by then); the device was approved, as for a message (§4.8.3); the
+time; and the version. For each actor it remembers the highest version it verified, and a hash of
+that statement. The result is one of:
+
+| State | When | What is shown |
+|---|---|---|
+| verified | everything holds | the fields of the statement, not the plain ones |
+| unsigned | no `signed` | the plain fields, and that they are not signed |
+| invalid | a check fails, the version is lower than one seen, or it is another statement with the same version | none of the fields: the FID, and that the profile is not right |
+| unchecked | the certificates or approvals could not be fetched yet | as for unsigned; checked again later |
+
+A profile that was signed before and has no signature now is unsigned, and a client SHOULD say
+that it was signed before. It is not an error, as an older client of the actor may have changed it.
+
+When a verified statement has no `display_name` and the provider gives the name of the account
+(`name_from_account`), the reader MAY show that name, as an unsigned one.
+
+**Signer lost or expired.** A profile stays valid when the certificate runs out or is renewed, and
+when the session is signed out or revoked after `issued_at`, as messages do. Nobody has to sign again.
+The provider takes no profile from a revoked session. If somebody else changed the profile with a
+lost device, the actor revokes that device and edits the profile, which has a higher version.
+
+**Several devices.** The provider keeps the highest version. A client that gets `STALE_PROFILE` reads
+the profile again, checks it, applies only the fields its user changed, and signs that.
+
+**What a client signs.** Never a value only because the provider sent it. A field may be signed when
+
+1. the user set it on this device,
+2. it is in the actor's own signed profile, which this device verified or made, or
+3. it was shown to the user as their own, in this client, with this value.
+
+If a field with a value has none of these, the client does not sign, and sends changes with `PATCH`.
+An existing profile is therefore signed without a question once all its values were on screen (for most
+people the name and picture of the account panel, right after the start; with a bio or banner, when
+their own profile or its settings are open). A profile without any value is not signed by itself.
+A picture counts as shown when its bytes, as served, were given to the user interface to show.
+The name of the account (`name_from_account`) is never signed: it would stop following the account. The
+statement then has `display_name: null`. A user who wants it signed sets it as display name.
+A device that is not approved yet does not sign.
+
+If the provider serves an older or a broken signed profile to the actor's own device, that device
+puts the newest one it knows back, by signing the same fields with a higher version.
+
+**Copies.** Hosts of communities and DMs keep no copy of a root profile: `Member` has none, and
+readers ask the provider. Names in invites, message requests and notifications are unsigned hints; a
+client that shows a person's profile takes it from the provider and checks it. A host that relays a
+`SignedProfile` passes it on unchanged, and a reader checks it the same way.
+
+**Moving.** The statement names the full FID, so a profile that moved to another account (§8) is
+unsigned there until a client signs it again.
+
+#### 2.11.8 Picture references with a hash (v0.2)
+
+`<image id>.<hash>`, where the hash is the first 27 bytes of the SHA-256 of the image exactly as
+`GET /images/{id}` serves it, in unpadded base64url (36 characters). The reference has 63 characters,
+so it fits where an image id does, in persona certificates too: older clients and hosts take it for an
+id, and nothing about the certificate changes for them.
+
+- The provider serves an image in one size, and its bytes never change, so one hash covers it.
+- A reader MUST check the bytes against the hash, and shows no picture if they do not fit.
+- The provider re-encodes an upload (§5.12), so the client reads the stored image back after the
+  upload and hashes that. As the provider could have stored another picture, the client shows the user
+  the bytes that were read back, not the local file, before it signs their hash.
+- An older reader asks for `/images/<reference>`. A provider answers it like `/images/<image id>`.
+- An existing persona gets the hash when its picture was shown to its owner, with the next certificate.

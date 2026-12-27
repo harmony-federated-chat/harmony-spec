@@ -8,7 +8,8 @@ Part of the [harmony-chat specification](../../harmony-chat.md).
 | Method, path | Auth | Request → Response |
 |---|---|---|
 | `GET /actors/{fid}/profile` | None | → Profile (§2.8). 404 if `fid` is not provided for here. |
-| `PATCH /me/profile` | Own | `{ "display_name"?: string?, "avatar"?: ULID?, "bio"?: string?, "banner"?: ULID? }` → Profile (`bio` and `banner`: v0.2, §2.11.1) |
+| `PATCH /me/profile` | Own | `{ "display_name"?: string?, "avatar"?: ULID?, "bio"?: string?, "banner"?: ULID? }` → Profile (`bio` and `banner`: v0.2, §2.11.1). A change drops `signed` (§2.11.7) |
+| `PUT /me/profile` (v0.2) | Own | SignedProfile (§2.11.7) → Profile. `VALIDATION_FAILED`, `SIGNATURE_INVALID`, `CERT_UNVERIFIABLE`, `STALE_PROFILE`. Emits `profile.update`. A client that gets 404 or 405 from an older provider uses `PATCH` |
 | `GET /me/spaces` | Own | → `{ "items": [Space] }` (no pagination; ≤ 1000) |
 | `PUT /me/spaces/{key}` | Own | Space → Space |
 | `DELETE /me/spaces/{key}` | Own | → 204 |

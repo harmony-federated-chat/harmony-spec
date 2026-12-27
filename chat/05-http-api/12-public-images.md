@@ -14,6 +14,9 @@ Community icons, group DM icons and avatars are not encrypted.
 
 The server MUST verify the content type by magic bytes and SHOULD re-encode to WebP ≤ 1024 px.
 
+(v0.2) The bytes served for an id MUST never change, and `GET /images/{id}.{hash}` is answered like
+`GET /images/{id}`: `{id}.{hash}` is a picture reference with a hash, which the reader checks (§2.11.8).
+
 (v0.2) When an avatar, banner, community or group DM icon, or persona picture is replaced or
 cleared, and nothing current refers to the old image any more (no profile, community, DM or
 current persona certificate on this server), the server keeps it for 30 days from then, the longest

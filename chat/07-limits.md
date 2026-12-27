@@ -55,6 +55,7 @@ configurable ones marked (c).
 | Audit log retention | 90 days (c), at least 7 |
 | Content rules per channel | 50 rules, 100 patterns each, 200 characters per pattern |
 | Profile `bio` (v0.2) | 256 characters |
+| Signed profile (v0.2) | 16 KiB; version and time at most 5 minutes in the future (§2.11.7) |
 | Custom emoji (v0.2) | 50 static and 50 animated per community; 512 KiB and 256 px per file |
 | Pictures of emoji from outside the community (v0.2, §2.16.6) | 10 per message or edit, 1 per reaction; 512 KiB, 256 px and 512 frames each |
 | Stickers (v0.2) | 30 per community; 1 MiB and 512 px per file |

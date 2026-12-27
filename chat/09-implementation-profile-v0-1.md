@@ -23,6 +23,7 @@ Part of the [harmony-chat specification](../harmony-chat.md).
 - Profiles (display name, avatar).
 - (v0.2) Profile bio and banner, community banner, profile pages, persona profiles, persona
   expiry, personas in DMs (§2.11).
+- (v0.2) Signed profiles and picture hashes (§2.11.7, §2.11.8).
 - E2EE per §4 in full: credentials, key packages with last resort, scope groups, DM groups,
   personal group, leases and reconciliation, external joins and resync, periodic update,
   history keys with requests and shares, keeper flag on devices, device sync.

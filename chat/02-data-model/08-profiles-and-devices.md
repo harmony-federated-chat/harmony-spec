@@ -19,6 +19,11 @@ public image id on the provider (§5.12). `bot` is `true` for automated actors (
 when the provider made the account; it belongs to the root profile only and a client does not show
 it where a persona is presented (it would date the account behind the persona).
 
+(v0.2) Two more read-only fields, both absent where they do not apply: `name_from_account: true` when
+`display_name` is not the actor's own but the name of the account (from the login service or an
+administrator), and `signed`, the profile as the actor signed it (§2.11.7). The plain fields are
+what the provider says; only `signed` proves that they are the actor's.
+
 Device (provider-side, one per active session that has published key packages):
 
 ```json
