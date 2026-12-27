@@ -204,14 +204,19 @@ the time and version. For each actor it stores the newest statement it verified.
 | unchecked | the certificates or approvals could not be fetched yet, no approval of the device is known for that time, or `issued_at` is still in the future | the stored statement if there is one, still as verified, and that the present one could not be checked; else as for unsigned; checked again later |
 
 **Older copies.** If a valid `signed` has a lower version than the stored statement, or the same
-version and another content, the reader keeps the stored one. The profile is verified, and the client
-MAY say that the provider serves an older copy (`outdated`). That is no error of the actor's: the
-copy may have been on its way for long, or the server restored from a backup. Before it keeps the stored
-statement, the reader judges the signer's device approval again; if the actor's signed statements say
-that the device was not approved at its `issued_at`, the reader drops it and takes the served one. An
-end of the certificate or session that only the provider states is no reason to drop it: the provider
-could date it back to make room for an older profile. A reader that has no stored statement cannot notice that
-a copy is old.
+version and another content, the reader keeps the stored one. The profile is verified, and the
+client MAY say that the provider serves an older copy (`outdated`). That is no error of the actor's:
+the copy may have been on its way for long, or the server restored from a backup. Before it keeps
+the stored statement, the reader judges the signer's device approval again; if a device revocation
+that is in force names the signer's key and its own `issued_at` is not after the statement's, the
+reader drops it and takes the served one. Nothing else is a reason to drop it, neither an end of the
+certificate or session nor a missing approval: that is the provider's word alone, which could date
+the end back or leave the approval out to make room for an older profile. The stored one is then
+still shown, as `outdated`. A reader that has no stored statement cannot notice that a copy is old.
+
+A client MUST show that the present profile could not be checked also where the stored statement is
+shown as verified: else a provider that sends no certificates or approvals could keep a reader on an
+old profile, unnoticed and without end.
 
 A profile that was signed before and has no signature now is unsigned, and a client SHOULD say
 that it was signed before. It is not an error, as an older client of the actor may have changed it.
@@ -223,9 +228,11 @@ When a verified statement has no `display_name` and the provider gives the name 
 when the session is signed out or revoked after `issued_at`, as messages do. The provider takes no
 profile from a revoked session. But whoever has the key of a revoked device can still date a profile
 back to before the revocation, and a dishonest server can serve it. So a client that revoked one of
-the actor's devices, or finds that the current profile was signed by a revoked one, signs again, with
-the highest version its `issued_at` allows: nothing dated before the revocation can then outrank it.
-It does so by itself, but only with values it may sign (below).
+the actor's devices, or finds that the current profile was signed by a revoked one, signs again,
+with the highest version its `issued_at` allows: nothing dated before the revocation can then
+outrank it. It does so by itself where a device in good standing signed the current profile, and
+only with values it may sign (below). Values that the revoked device signed need the user's word
+first (below).
 
 **Several devices.** The provider keeps the highest version. A client that gets `STALE_PROFILE` reads
 the profile again, checks it, applies only the fields its user changed, and signs that with a version
@@ -236,7 +243,19 @@ above `details.version`. It ignores a `details.version` that a statement of now 
 1. the user set it on this device,
 2. it is in the actor's own signed profile, which this device verified or made, and whose signer is
    neither revoked nor without an approval now, by the certificates or the device approvals, or
-3. it was shown to the user as their own, in this client, with this value.
+3. it was shown to the user as their own, in this client, with this value, and its last signature is
+   not from a device that is revoked or not approved now, or that cannot be checked any more.
+
+**After a revocation.** Whoever had the revoked device may have changed the profile, and the user
+may not have noticed. So a client does not sign the values of a profile that such a device signed
+last for having shown them. It shows them to the user with the question whether they are right, and
+signs when the user confirms them, or sets them anew, on this device. An edit speaks only for the
+fields it names; while values of the others wait for an answer, it goes out with `PATCH`. The answer
+is for the values that were shown, not for others that come meanwhile. This also holds when the
+statement of the revoked device is invalid because of its date, and when only its plain values are
+left, after a `PATCH`: the client remembers the statement for that. If it has no other statement of
+the actor, it shows the user the values of the invalid one with the question, not an empty profile.
+Other readers see it as invalid.
 
 The same goes for a field without a value that the actor's newest signed profile has: the provider alone
 cannot clear it. If a field has none of these, the client does not sign, and sends changes with `PATCH`.
@@ -258,7 +277,9 @@ puts the newest one it knows back, by signing the same fields with a higher vers
   the newest profile or a revocation. It cannot do that unnoticed to readers that know more.
 - When the provider's own certificate is replaced, the actor certificates from before no longer
   verify. Profiles signed with them are unchecked until a client signs again, which it does only with
-  the next change.
+  the next change, and it asks about the values that this change leaves.
+- If another device of the actor signed the profile again before the revocation, with a change of its
+  own, the values of the revoked device are among those it signed, and nobody is asked about them.
 - Two devices that change the profile in the same moment may both succeed; the higher version stays,
   without the other's change.
 
