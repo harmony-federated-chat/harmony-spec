@@ -137,6 +137,9 @@ Not protected against:
     gives the emoji away. Clients avoid that by fetching the images when they show the choice.
   - *Readers.* The host of the emoji's community learns nothing about who reads or when. The host of
     the conversation sees who fetches the blob, as with any attachment.
+  - *Equal pictures.* Clients keep pictures by their `digest` and do not fetch one twice. A reader who
+    fetches one blob and then not another shows the host of the conversation that both are probably
+    the same emoji, although each upload is encrypted on its own.
   - *Readers of the message* learn the emoji's id and picture, and so that the sender could see that
     community. They are not told which community it is.
 - **Compromised devices.** A compromised device reads everything its actor can read, until it

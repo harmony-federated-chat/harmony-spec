@@ -62,4 +62,4 @@ people count as the same reaction only if they see the same picture: nobody can 
 under an `id` and collect the reactions of others. Every member who can read the
 target computes the same tag for the same emoji. The reaction envelope itself is encrypted with
 the current epoch key like any envelope. The host stores one reaction per `(message, tag,
-actor)` and returns counts per tag with one sample envelope (§2.9.1).
+actor)` and returns counts per tag with sample envelopes (§2.9.1).

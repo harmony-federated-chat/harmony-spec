@@ -56,7 +56,7 @@ configurable ones marked (c).
 | Content rules per channel | 50 rules, 100 patterns each, 200 characters per pattern |
 | Profile `bio` (v0.2) | 256 characters |
 | Custom emoji (v0.2) | 50 static and 50 animated per community; 512 KiB and 256 px per file |
-| Pictures of emoji from outside the community (v0.2, §2.16.6) | 10 per message or edit, 1 per reaction; 512 KiB and 256 px each |
+| Pictures of emoji from outside the community (v0.2, §2.16.6) | 10 per message or edit, 1 per reaction; 512 KiB, 256 px and 512 frames each |
 | Stickers (v0.2) | 30 per community; 1 MiB and 512 px per file |
 | Pins (v0.2) | 50 per channel |
 | Threads (v0.2) | 1000 unarchived per channel; name 1–100 characters; 5 new threads per minute per actor per channel |

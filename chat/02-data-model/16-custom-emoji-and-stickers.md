@@ -115,7 +115,7 @@ any other (§4.7.3), and described inside the ciphertext by a `Picture`:
 
 | Field | Type | Notes |
 |---|---|---|
-| `id` | ULID | The attachment. The envelope that uploaded it lists it in `attachment_ids`. |
+| `id` | ULID | The attachment. Every envelope that shows it lists it in `attachment_ids` (§5.11.2). |
 | `size` | number | Bytes of the picture, at most 512 KiB. The encrypted file is longer: the picture is followed by zero bytes up to 16, 32, 64, 128, 256 or 512 KiB, the smallest that holds it. The images of emoji are public, and their exact size would tell the host which one it is. |
 | `animated` | bool | A hint for how to show it. |
 | `digest` | b64u | Names the picture itself, wherever and by whom it was uploaded. |
@@ -129,10 +129,13 @@ any other (§4.7.3), and described inside the ciphertext by a `Picture`:
 
 The text form stays `<:name:id>`; an entry belongs to every `<:…:id>` in the text with its `id`. A
 message has at most 10 entries, each `id` once. Readers skip a `kind` they do not know (stickers may
-come the same way later), later entries with the same `id`, and what is beyond the limit.
+come the same way later), later entries with the same `id`, what is beyond the limit, and an entry
+whose `name` or `id` is not one an emoji can have (§2.16.1) or whose picture is not in the
+envelope's `attachment_ids`.
 
 **In a reaction**, the emoji object has the picture:
-`{ "emoji": { "custom": { "id", "name", "picture": { } } } }`.
+`{ "emoji": { "custom": { "id", "name", "picture": { } } } }`. Readers do not read a reaction whose
+`name` or `id` is not one an emoji can have, or whose picture is not in its `attachment_ids`.
 
 **Sending.**
 
@@ -140,15 +143,19 @@ come the same way later), later entries with the same `id`, and what is beyond t
 - Each message gets a blob of its own, with a fresh key, also if the same emoji was sent before. An
   attachment belongs to one message and is deleted with it, and a blob that is named twice would tell
   the host that both messages have the same emoji. An edit uses the pictures its message already has:
-  it repeats their entries, for the emoji still in the text, and lists only new uploads in its
-  `attachment_ids`.
+  it repeats their entries, for the emoji still in the text, and names them in its `attachment_ids`
+  with its new uploads (§5.11.2).
 - Whoever joins a reaction with a picture uses the same `picture`, unchanged, and names its `id` in
-  `attachment_ids` (§5.11.3). They need not be a member of the emoji's community.
+  `attachment_ids` (§5.11.3). They need not be a member of the emoji's community. Before that,
+  clients MUST open the file: anybody can put a file that does not open into a reaction. They try the
+  other samples of the reaction (§2.9.1), and whoever has the emoji uploads the picture anew.
 - The sender gets the image from the emoji's community as its members do. Clients SHOULD have
   fetched it before, when they offer it for choosing, and not at the moment of sending (§4.13).
 - Sending a picture is sending an attachment: it needs `ATTACH_FILES`, is subject to the host's
-  rules for attachments (§2.14) and counts towards the storage quota (§5.11.1). If the picture cannot
-  be sent, clients MAY send the text without it.
+  rules for attachments (§2.14) and counts towards the storage quota (§5.11.1). Clients MUST ask the
+  host what may be attached (§5.11.4) before they upload a picture, and MUST NOT send one that would
+  be refused: the auto-moderation would time the member out for using an emoji. If the picture cannot
+  be sent, clients SHOULD send the text without it, and tell the user.
 
 **Reading.** The picture comes from another member and is not to be trusted. Clients MUST
 
@@ -156,8 +163,18 @@ come the same way later), later entries with the same `id`, and what is beyond t
   sizes above, encrypted;
 - check `sha256` and `digest`, and that the bytes are a PNG, GIF or WebP file of at most 256 × 256
   px, by the bytes and not by anything the sender says. Anything else, SVG included, is not shown;
+- before anything decodes it, go through all of its blocks or chunks, and refuse it if it is cut off,
+  if a frame (a GIF image descriptor, an APNG `fcTL`, a WebP `ANMF`, or the bitstream inside one) is
+  not wholly within the picture's size, or if it has more than 512 frames (so at most 2^25 pixels
+  in all). The size in the head of a file alone says nothing: browsers make room for a frame that is
+  bigger. Hosts apply the same to animated emoji and stickers when they are uploaded;
 - show it only in the message or reaction it came with. It MUST NOT take the place of an emoji of the
   conversation's community with the same `id`, and is never offered for choosing.
 
 A client may keep pictures it has checked by their `digest`, and needs not fetch the same one twice.
 Clients that do not know pictures show `:name:`.
+
+**Older versions.** Servers are updated before clients. A host that does not know §5.11.3 and §5.11.4
+would let a reaction's picture be taken away from those who share it; a client therefore sends no
+picture to a host that does not answer §5.11.4. A client from before pictures, on an updated host,
+shows `:name:`, and its click on such a reaction makes a second one without a picture.

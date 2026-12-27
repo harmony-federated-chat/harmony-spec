@@ -57,6 +57,10 @@ other hosts (communities hosted elsewhere, DMs created there) are listed by thos
 host deletes the blob, removes the id from the message's `attachment_ids` (and from those of its
 edits), and emits `attachment.delete` (§6) to the message's viewers. The message itself stays.
 
+An edit names in `attachment_ids` every picture it shows (§2.16.6): new uploads, and the attachments
+that the message or its earlier edits already have. The host accepts those two and nothing else, and
+the rules for attachments apply only to the new ones.
+
 A client that finds an `AttachmentRef` in a message whose id is not in the message's
 `attachment_ids` MUST NOT try to download it, and SHOULD show it as a deleted file in place of
 the attachment (keeping the message's text). `GET /attachments/{id}/content` of a deleted upload
@@ -77,3 +81,18 @@ with the message. It keeps counting for whoever uploaded it.
 
 An attachment that belongs to a message, edit or reaction cannot be attached to another one in any
 other way. The host MUST check this when it stores the envelope.
+
+#### 5.11.4 What may be attached (v0.2)
+
+`GET /channels/{cid}/attachment-limits[?message={mid}]` (session auth, `VIEW_CHANNEL`) says what the
+caller may attach to a message in this channel now, or add to their own message `mid` by an edit:
+
+```json
+{ "allowed": true, "max_count": 3, "max_bytes": 1048576 }
+```
+
+`allowed` is `false` without `ATTACH_FILES`, in a DM request that takes no further message, for a
+member the auto-moderation does not let attach files yet (§2.14), and if `max_count` is 0.
+`max_count` and `max_bytes` are what is left of the auto-moderation's limits on attachments, after
+those the message has; `null` means no limit. Bytes are those of the encrypted files. Members who are
+exempt from the rules get `null`. The storage quota is not part of the answer.
