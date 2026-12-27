@@ -171,8 +171,8 @@ persona certificate (§2.11.4):
 received, and servers store and pass on the statement as it is. A reader ignores fields it does not
 know. Later additions to what a profile says go into `profile`; other new fields of the statement
 only describe that one statement. A client that signs a new version copies the fields of `profile` it
-does not know, unchanged, from the actor's newest signed profile. It does not sign by itself where
-that would mean leaving them out or confirming those of a revoked device.
+does not know, unchanged, from the actor's newest signed profile, unless the device that
+signed that one is not in good standing now ("After a revocation" below).
 
 `bot`, `created_at`, presence and custom status are not covered.
 
@@ -257,6 +257,12 @@ left, after a `PATCH`: the client remembers the statement for that. If it has no
 the actor, it shows the user the values of the invalid one with the question, not an empty profile.
 Other readers see it as invalid.
 
+If the statement has any value, the question includes its fields without one, as fields that the
+device may have cleared. Fields of `profile` that the client does not know are left out of the new
+statement: nobody can be asked about them. A statement whose signer cannot be checked when an edit
+goes out with `PATCH` is remembered and asked about in the same way, until its signer turns out to
+be in good standing.
+
 The same goes for a field without a value that the actor's newest signed profile has: the provider alone
 cannot clear it. If a field has none of these, the client does not sign, and sends changes with `PATCH`.
 An existing profile is therefore signed without a question once all its values were on screen (for most
@@ -280,6 +286,9 @@ puts the newest one it knows back, by signing the same fields with a higher vers
   the next change, and it asks about the values that this change leaves.
 - If another device of the actor signed the profile again before the revocation, with a change of its
   own, the values of the revoked device are among those it signed, and nobody is asked about them.
+- An answer for only some of the fields goes out with `PATCH`, which drops the signature. A device of
+  the actor that did not see the statement before then has nothing to ask about, and signs the rest
+  once it was shown. So an application SHOULD ask for all open fields in one step.
 - Two devices that change the profile in the same moment may both succeed; the higher version stays,
   without the other's change.
 
