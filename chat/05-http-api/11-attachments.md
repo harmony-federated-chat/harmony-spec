@@ -13,6 +13,11 @@ Part of the [harmony-chat specification](../../harmony-chat.md).
 | `GET /attachments/mine` | S | (v0.2) query `order` (`size`, the default: biggest first; or `oldest`), `limit`, `after` → `{ "used": number, "limit": number \| null, "items": [StoredUpload], "next": string? }` |
 | `DELETE /attachments/{id}` | S, uploader | (v0.2) → 204. Deletes the blob; the message that references it stays (§5.11.2) |
 
+A `size` above the host's limit (§7, named in `ready`, §6.3.1) is refused with
+`PAYLOAD_TOO_LARGE`. The plaintext is encrypted in chunks of 64 KiB, each of which adds 16 bytes
+(an empty file has one chunk), so a client compares the size of the ciphertext. A host SHOULD give
+the upload of the content the time its largest attachment needs on a slow connection (v0.2).
+
 Download is allowed if the attachment belongs to a message (or edit) the caller may read
 (§3.4), or the caller uploaded it. Unattached uploads are deleted after 24 hours. Thumbnails
 and embed images are separate attachments listed in `attachment_ids`.

@@ -57,7 +57,12 @@ comes from the host of the community or channel it is for.
 
 | `t` | Recipients | `data` |
 |---|---|---|
-| `ready` | the subscribing device | `{ "fid", "session_id", "communities": [ { "community", "channels", "roles", "me": Member } ], "dms": [Channel], "read_states": [ReadState], "groups": [ { "group": Group, "member": bool } ], "presences": [Presence] }`. `"server"`: `{ "community_creation": {…as §3.1}, "can_create_community": bool }`. On a provider additionally `"profile"`, `"spaces"`, `"inbox_count"`. `presences` covers the caller itself, DM participants and, for communities with ≤ 1000 members, all online members. |
+| `ready` | the subscribing device | `{ "fid", "session_id", "communities": [ { "community", "channels", "roles", "me": Member } ], "dms": [Channel], "read_states": [ReadState], "groups": [ { "group": Group, "member": bool } ], "presences": [Presence] }`. `"server"`: `{ "community_creation": {…as §3.1}, "can_create_community": bool }`. (v0.2, optional) `"limits": { "attachment_bytes": number }`, from every server: the largest attachment it takes, as ciphertext (§7). On a provider additionally `"profile"`, `"spaces"`, `"inbox_count"`. `presences` covers the caller itself, DM participants and, for communities with ≤ 1000 members, all online members. |
+
+(v0.2) `limits` are those of the server that sends the `ready`, and hold for the conversations it
+hosts, not for those of the actor's other servers. A changed setting applies from the next `ready`.
+Without the field a client assumes the defaults of §7. A client SHOULD cap a named limit at what it
+can hold, and MUST NOT allocate or read without bounds because of it.
 
 #### 6.3.2 Community structure
 

@@ -14,7 +14,7 @@ configurable ones marked (c).
 | Encrypted plaintext of an envelope | 64 KiB before padding |
 | Envelope request body | 128 KiB |
 | Attachments per message | 10 |
-| Attachment size (ciphertext) | 25 MiB (c) |
+| Attachment size (ciphertext) | 25 MiB (c); a server names its own in `ready` (§6.3.1) |
 | Attachment storage per actor per host (v0.2) | 1 GiB (c), and per actor by the host's administrators; 0 = no limit (§5.11.1) |
 | Embeds per message | 5 |
 | Edits kept per message | 100: the first and the latest ones |
