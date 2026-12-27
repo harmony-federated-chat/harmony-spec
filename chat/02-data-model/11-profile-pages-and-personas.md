@@ -147,7 +147,7 @@ with the identity key of the session over the canonical JSON of the statement, l
 persona certificate (§2.11.4):
 
 ```json
-{ "context": "harmony.profile.v0", "fid": "alice@example.org",
+{ "context": "harmony-chat.v0.profile", "fid": "alice@example.org",
   "session_id": "a1b2c3", "cert_serial": "1234",
   "version": 1766800000000, "issued_at": 1766800000,
   "profile": { "display_name": "Alice", "bio": null,
@@ -159,9 +159,20 @@ persona certificate (§2.11.4):
   A picture MUST be a reference with a hash (§2.11.8).
 - `version` rises with every change. A client uses the larger of its clock in milliseconds and the
   highest version it knows plus one. So a device that knows no earlier version still picks a higher
-  one, and no server has to be asked. `issued_at` is the time of signing in seconds.
-- Neither may be more than 5 minutes in the future, for the provider or a reader.
+  one, and no server has to be asked.
+- `issued_at` is the time of signing in seconds. A statement is only valid if
+  `version <= (issued_at + 300) * 1000`, so that a signer who dates it back cannot give it a high
+  version either. If the client's clock is so far behind another device's that the version does not
+  fit, it raises `issued_at` to the lowest value with which it does.
+- `issued_at` may be at most 5 minutes in the future, for the provider or a reader.
 - The object is at most 16 KiB.
+
+**Unknown fields.** The signature is checked over the canonical JSON of the statement as it was
+received, and servers store and pass on the statement as it is. A reader ignores fields it does not
+know. Later additions to what a profile says go into `profile`; other new fields of the statement
+only describe that one statement. A client that signs a new version copies the fields of `profile` it
+does not know, unchanged, from the actor's newest signed profile. It does not sign by itself where
+that would mean leaving them out or confirming those of a revoked device.
 
 `bot`, `created_at`, presence and custom status are not covered.
 
@@ -175,16 +186,23 @@ remembers its version.
 
 **Reading.** A reader gets the profile from the actor's provider and checks `signed` itself: `fid` is
 the actor it asked for; the signature, certificate and session as for a persona certificate (valid at
-`issued_at`, session not revoked by then); the device was approved, as for a message (§4.8.3); the
-time; and the version. For each actor it remembers the highest version it verified, and a hash of
-that statement. The result is one of:
+`issued_at`, session not revoked by then); the device was approved, as for a message (§4.8.3); and
+the time and version. For each actor it stores the newest statement it verified. The result is one of:
 
 | State | When | What is shown |
 |---|---|---|
 | verified | everything holds | the fields of the statement, not the plain ones |
 | unsigned | no `signed` | the plain fields, and that they are not signed |
-| invalid | a check fails, the version is lower than one seen, or it is another statement with the same version | none of the fields: the FID, and that the profile is not right |
-| unchecked | the certificates or approvals could not be fetched yet | as for unsigned; checked again later |
+| invalid | `signed` is malformed, of another actor, or a check of its signer fails | none of the fields: the FID, and that the profile is not right |
+| unchecked | the certificates or approvals could not be fetched yet, or `issued_at` is still in the future | as for unsigned; checked again later |
+
+**Older copies.** If a valid `signed` has a lower version than the stored statement, or the same
+version and another content, the reader keeps the stored one. The profile is verified, and the client
+MAY say that the provider serves an older copy (`outdated`). That is no error of the actor's: the
+copy may have been on its way for long, or the server restored from a backup. Before it keeps the stored
+statement, the reader judges its signer again; if the signer's session was revoked by its `issued_at`,
+the reader drops it and takes the served one. A reader that has no stored statement cannot notice that
+a copy is old.
 
 A profile that was signed before and has no signature now is unsigned, and a client SHOULD say
 that it was signed before. It is not an error, as an older client of the actor may have changed it.
@@ -193,9 +211,12 @@ When a verified statement has no `display_name` and the provider gives the name 
 (`name_from_account`), the reader MAY show that name, as an unsigned one.
 
 **Signer lost or expired.** A profile stays valid when the certificate runs out or is renewed, and
-when the session is signed out or revoked after `issued_at`, as messages do. Nobody has to sign again.
-The provider takes no profile from a revoked session. If somebody else changed the profile with a
-lost device, the actor revokes that device and edits the profile, which has a higher version.
+when the session is signed out or revoked after `issued_at`, as messages do. The provider takes no
+profile from a revoked session. But whoever has the key of a revoked device can still date a profile
+back to before the revocation, and a dishonest server can serve it. So a client that revoked one of
+the actor's devices, or finds that the current profile was signed by a revoked one, signs again, with
+the highest version its `issued_at` allows: nothing dated before the revocation can then outrank it.
+It does so by itself, but only with values it may sign (below).
 
 **Several devices.** The provider keeps the highest version. A client that gets `STALE_PROFILE` reads
 the profile again, checks it, applies only the fields its user changed, and signs that.
@@ -203,7 +224,8 @@ the profile again, checks it, applies only the fields its user changed, and sign
 **What a client signs.** Never a value only because the provider sent it. A field may be signed when
 
 1. the user set it on this device,
-2. it is in the actor's own signed profile, which this device verified or made, or
+2. it is in the actor's own signed profile, which this device verified or made, and whose signer is
+   not revoked, or
 3. it was shown to the user as their own, in this client, with this value.
 
 If a field with a value has none of these, the client does not sign, and sends changes with `PATCH`.
