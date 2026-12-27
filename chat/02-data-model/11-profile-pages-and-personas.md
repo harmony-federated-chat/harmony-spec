@@ -228,7 +228,8 @@ the profile again, checks it, applies only the fields its user changed, and sign
    not revoked, or
 3. it was shown to the user as their own, in this client, with this value.
 
-If a field with a value has none of these, the client does not sign, and sends changes with `PATCH`.
+The same goes for a field without a value that the actor's newest signed profile has: the provider alone
+cannot clear it. If a field has none of these, the client does not sign, and sends changes with `PATCH`.
 An existing profile is therefore signed without a question once all its values were on screen (for most
 people the name and picture of the account panel, right after the start; with a bio or banner, when
 their own profile or its settings are open). A profile without any value is not signed by itself.
