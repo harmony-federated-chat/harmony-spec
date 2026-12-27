@@ -186,7 +186,9 @@ remembers its version.
 
 **Reading.** A reader gets the profile from the actor's provider and checks `signed` itself: `fid` is
 the actor it asked for; the signature, certificate and session as for a persona certificate (valid at
-`issued_at`, session not revoked by then); the device was approved, as for a message (§4.8.3); and
+`issued_at`, session not revoked by then); the device was approved, as for a message (§4.8.3), except
+that a date before the actor's root, or an actor without a root, does not stand in for an approval:
+`issued_at` is the signer's word, so a provider could plant a device and date its profile back; and
 the time and version. For each actor it stores the newest statement it verified. The result is one of:
 
 | State | When | What is shown |
@@ -194,7 +196,7 @@ the time and version. For each actor it stores the newest statement it verified.
 | verified | everything holds | the fields of the statement, not the plain ones |
 | unsigned | no `signed` | the plain fields, and that they are not signed |
 | invalid | `signed` is malformed, of another actor, or a check of its signer fails | none of the fields: the FID, and that the profile is not right |
-| unchecked | the certificates or approvals could not be fetched yet, or `issued_at` is still in the future | as for unsigned; checked again later |
+| unchecked | the certificates or approvals could not be fetched yet, no approval of the device is known for that time, or `issued_at` is still in the future | as for unsigned; checked again later |
 
 **Older copies.** If a valid `signed` has a lower version than the stored statement, or the same
 version and another content, the reader keeps the stored one. The profile is verified, and the client
