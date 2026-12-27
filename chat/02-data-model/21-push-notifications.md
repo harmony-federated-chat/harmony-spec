@@ -86,9 +86,10 @@ For a new message the host sends one push to each *device* of each recipient whe
 
 If rule 5 alone held a message back, the host SHOULD send one more push for that device and channel
 when the window ends, so that the last messages of a burst are told too. Its kind is the most
-urgent of what was held back. The host checks rules 1 to 4 again at that time, and sends nothing if
-the member has read the channel up to the newest message held back. (Threads have no read marker on
-the host: what was held back in one is always sent.) This push starts a new window, so there are at
+urgent of what was held back. The host checks rules 1 to 4 again at that time, and leaves out
+what was deleted meanwhile and what the member has read: in the channel by its read marker, in a
+thread by the thread's. It sends nothing if nothing is left, and the kind and `thread` (§2.21.5) are
+those of what is left. This push starts a new window, so there are at
 most two in any window. What waits for the end of a window MAY be kept in memory only, and be lost
 when the host restarts.
 
@@ -102,8 +103,12 @@ The payload is JSON, encrypted for the subscription as RFC 8291 describes (`aes1
 size 4096, no padding beyond the delimiter byte), and at most this large when decrypted:
 
 ```json
-{ "v": 1, "kind": "message" | "mention" | "dm", "community_id": ULID?, "channel_id": ULID }
+{ "v": 1, "kind": "message" | "mention" | "dm", "community_id": ULID?, "channel_id": ULID, "thread": true? }
 ```
+
+`thread` is present, and `true`, when the push tells of a mention in a thread of the channel. The
+payload does not say which thread. A client that names messages in notifications, and does not
+read threads for them, shows only the kind of such a push.
 
 It MUST NOT contain message text, names, the sender, counts or anything else. The host sends
 the headers `TTL: 3600`, `Urgency: high` for `mention` and `dm` and `normal` for `message`, and
