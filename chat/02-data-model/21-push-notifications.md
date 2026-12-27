@@ -101,6 +101,19 @@ It MUST NOT contain message text, names, the sender, counts or anything else. Th
 the headers `TTL: 3600`, `Urgency: high` for `mention` and `dm` and `normal` for `message`, and
 `Topic` set to a hash of the channel id (so a newer push replaces a waiting one).
 
+A client MAY fetch the message itself when a push arrives, also while its app is closed, and name
+the writer and the text in the notification. It then:
+
+- checks the message as it does for display: it decrypts it, verifies the signature and the device,
+  and follows blocks, mutes, edits and deletions. A persona is shown as the persona, never as its
+  account, and a message request without its text.
+- changes nothing: it sends only `GET` requests, moves no read marker, and stores no MLS state.
+  Where it needs a token that ends the device's earlier one, it takes one only while no other
+  instance of the client can use that session.
+- shows the text without formatting, with spoilers hidden, and loads no pictures from other places.
+- shows only the kind of the push if any of this fails or takes more than a few seconds.
+- SHOULD let the user choose that notifications show the name only, or neither name nor text.
+
 #### 2.21.6 Delivery, retries and removal
 
 The host sends in the background and never delays the sender of the message. It tries at most 5
