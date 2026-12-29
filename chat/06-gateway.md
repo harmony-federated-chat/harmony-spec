@@ -68,9 +68,9 @@ can hold, and MUST NOT allocate or read without bounds because of it.
 
 | `t` | Recipients | `data` |
 |---|---|---|
-| `community.create` | creator's devices; a joining member's devices; members let back in by a change of the federation policy (§3.2.1) | `{ "community", "channels", "roles", "me" }` |
+| `community.create` | creator's devices; a joining member's devices; members let back in by a change of the federation policy (§3.2.1); members of a community that opens again (§3.2.2) | `{ "community", "channels", "roles", "me" }` |
 | `community.update` | members | Community |
-| `community.remove` | the affected actor's devices | `{ "community_id", "reason": "left" \| "kicked" \| "banned" \| "deleted" }` |
+| `community.remove` | the affected actor's devices | `{ "community_id", "reason": "left" \| "kicked" \| "banned" \| "deleted" \| "closed" }`. (v0.2) `closed`: an administrator of the host closed the community (§3.2.2); the actor stays a member, and a `community.create` follows if it opens again. |
 | `channel.create` | members who can view it | Channel |
 | `channel.update` | members who can view it (before or after) | Channel. Devices that lost view get `channel.delete` instead. |
 | `channel.delete` | members who could view it | `{ "id", "community_id" }` |

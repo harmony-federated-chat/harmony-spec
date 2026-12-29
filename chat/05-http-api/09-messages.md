@@ -98,6 +98,7 @@ restricted by the history rule (§3.4).
 |---|---|---|
 | `POST /reports` | S, `VIEW_CHANNEL` on the channel | ReportRequest → Report |
 | `GET /communities/{id}/reports` | S, `MODERATE_REPORTS` | `?status=open` → `{ "items": [Report], "next" }` |
+| `POST /server-reports` | S, actors of the host only | (v0.2, optional) `{ "domain", "reason", "comment"?: string }` → `201`. Reports a whole server to the administrators of the reporter's own server. A second report of the same domain replaces the open one. |
 | `PATCH /reports/{rid}` | S, `MODERATE_REPORTS` | `{ "status": "resolved" \| "dismissed", "note"?: string }` → Report. (v0.2) Recorded in the audit log (`report.update`). |
 
 ReportRequest:

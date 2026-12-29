@@ -60,6 +60,14 @@ brings the member back, but is served nothing of the community while it lasts:
 - it is put out of voice channels of the community;
 - `ready` and `GET /me/read-states` leave the community out; they do not fail.
 
+#### 3.2.2 Closed communities (v0.2, optional)
+
+An administrator of a host may close a community, and open it again. While it is closed, nobody is
+served anything of it, its owner included, as in §3.2.1. Requests are refused with
+`MISSING_PERMISSION` (`details.permission` is `CLOSED`) or `NOT_FOUND`. Memberships and messages stay.
+Members get `community.remove` with the reason `closed`, and `community.create` when it opens
+again. A client SHOULD keep the community in the actor's space list for as long as it is closed.
+
 #### 3.2.2 Blocking servers on a host
 
 A host's administrator may block a server for the whole host, with or without the domains below
