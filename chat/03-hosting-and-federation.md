@@ -60,6 +60,22 @@ brings the member back, but is served nothing of the community while it lasts:
 - it is put out of voice channels of the community;
 - `ready` and `GET /me/read-states` leave the community out; they do not fail.
 
+#### 3.2.2 Blocking servers on a host
+
+A host's administrator may block a server for the whole host, with or without the domains below
+it. The block comes before every community's `federation_policy` and works at once. For actors of
+a blocked server the host:
+
+- refuses new sessions, and ends the ones there are;
+- serves nothing, sends no gateway events and no push notifications, and ends their calls;
+- voids their pending leases and has their devices removed from the host's groups (new keys);
+- refuses new DMs with them, and may delete DMs and message requests that are not accepted;
+- does not accept their webhooks and invite links.
+
+Memberships and accepted DMs are kept. After the block is lifted, a device is wanted in the groups
+again only when it has signed in again. A block does not take back what was already delivered, and
+does not keep the host's own actors from using the blocked server.
+
 ### 3.3 Finding people and DMs
 
 To start a DM with `bob@other.example`, Alice's client:
