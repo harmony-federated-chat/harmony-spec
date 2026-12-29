@@ -25,5 +25,4 @@ it: [harmony-voice.md](harmony-voice.md) is the index; the parts are in [voice/]
 Other repositories: [harmony](https://github.com/harmony-federated-chat/harmony),
 [harmony-desktop](https://github.com/harmony-federated-chat/harmony-desktop),
 [harmony-web](https://github.com/harmony-federated-chat/harmony-web),
-[harmony-deploy](https://github.com/harmony-federated-chat/harmony-deploy),
-[harmony-design](https://github.com/harmony-federated-chat/harmony-design).
+[harmony-deploy](https://github.com/harmony-federated-chat/harmony-deploy).
