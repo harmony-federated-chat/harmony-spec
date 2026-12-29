@@ -24,7 +24,7 @@ a device whose count drops below 20. Claims are rate-limited per caller (§7).
 
 | Method, path | Auth | Request → Response |
 |---|---|---|
-| `GET /mls/devices/{fid}` | S | → `{ "items": [ { "session_id", "client_hint", "keeper": bool, "approved": bool } ] }` active devices of a local actor; an unapproved one also has `sign_in_method`, `approver_session`, `signed_in_at`, `commitment` and `link_proof` (§4.2.7) |
+| `GET /mls/devices/{fid}` | S | → `{ "items": [ { "session_id", "client_hint", "keeper": bool, "approved": bool } ] }` active devices of a local actor; an unapproved one also has `sign_in_method`, `approver_session`, `signed_in_at`, `commitment` and `link_proof` (§4.2.7). For anybody but that actor, `client_hint` is null and those further fields are left out |
 | `PATCH /me/devices/{session_id}` | Own | `{ "keeper"?: bool, "client_hint"?: string }` → device |
 
 #### 5.10.3 Groups (host or provider)

@@ -16,6 +16,7 @@ configurable ones marked (c).
 | Attachments per message | 10 |
 | Attachment size (ciphertext) | 25 MiB (c); a server names its own in `ready` (§6.3.1) |
 | Attachment storage per actor per host (v0.2) | 1 GiB (c), and per actor by the host's administrators; 0 = no limit (§5.11.1) |
+| Attachment storage of all actors of one other server together, per host (v0.2) | 10 GiB (c); an attachment counts at least 4 KiB (§5.11.1) |
 | Embeds per message | 5 |
 | Edits kept per message | 100: the first and the latest ones |
 | Member changes (`PATCH` of a member) | 60 per minute per actor; 600 where the actor has `MANAGE_ROLES` |
@@ -46,9 +47,9 @@ configurable ones marked (c).
 | Read receipts (v0.2) | `read.update` 1 per 2 seconds per actor per community channel; `read-positions` pages of 100 |
 | Reactions | 10 per 5 seconds per actor |
 | Inbox items | 20 per hour per sender per recipient |
-| DM requests (v0.2) | 30 per hour per sender actor (c), 300 per hour per sending server other than the provider (c), 500 pending items of each kind per recipient (c), not applied to a sender the recipient has accepted; 30 pending `dm` items per sender actor and recipient (c); what is beyond is dropped, and the sender is answered as always; one message into a channel whose participants are all pending; first message 2000 characters, sealed request 16 KiB |
+| DM requests (v0.2) | 30 per hour per sender actor (c), 300 per hour per sending server other than the provider (c), 500 pending items of each kind per recipient (c), of the requests among them at most 50 from one other server (c), neither applied to a sender the recipient has accepted; requests are deleted after 30 days (c); 30 pending `dm` items per sender actor and recipient (c); what is beyond is dropped, and the sender is answered as always; one message into a channel whose participants are all pending; first message 2000 characters, sealed request 16 KiB |
 | Upload slot validity | 1 hour, then a slot without content is deleted and counts no longer; unattached uploads deleted after 24 hours |
-| Public images | 2 MiB; 200 per owner in use, or not yet used for less than a day, emoji and stickers apart; 20 uploads per minute per actor; those no longer used deleted after 30 days, those never used a day after the upload (§5.12) |
+| Public images | 2 MiB; 2000 stored per other server (c); 200 per owner in use, or not yet used for less than a day, emoji and stickers apart; 20 uploads per minute per actor; those no longer used deleted after 30 days, those never used a day after the upload (§5.12) |
 | Upload slots | 60 per minute per actor |
 | Slow mode | 0–21600 seconds |
 | Member timeout | at most 28 days |

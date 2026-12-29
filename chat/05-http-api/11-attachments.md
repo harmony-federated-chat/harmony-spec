@@ -37,6 +37,10 @@ exceed the actor's limit, with `details`: `{ "used": number, "limit": number, "n
 offer the user to delete some of their oldest uploads (`GET /attachments/mine?order=oldest`)
 and then retry.
 
+An attachment counts at least 4 KiB, also when it is smaller. A host MAY also limit what the
+actors of one other server, its domain without port, store together (§7). When that total is full
+the answer is `QUOTA_EXCEEDED` without `details`: the actor cannot free enough alone.
+
 `StoredUpload`:
 
 ```json
