@@ -93,16 +93,21 @@ tells the user to start the move again from the old account.
 What remains: a home server cannot make an approval, but it can serve a **new root** (a reset,
 §4.2.7) with a device of its own and sign a move with it. A host pins a root's date only once
 the actor has revocations (§4.2.7), and a newer root is accepted even where one is pinned, so
-hosts take such a move. This protects against anyone but a malicious home server of `from`; see
+hosts take such a move. This protects against anyone but a malicious home server of `from` and
+the community's own host (which decides its memberships anyway); see
 the threat model (§4.13).
 
 **What moves.** Besides memberships, roles, ownership and read states, what restricts the member
 personally goes along: channel overwrites of kind `member` that name `from` (one that names the
-caller from before only adds its denies), server mute and deafen, and timeouts. A timeout stays
-where `from` stays a member. For each community the host sends `member.remove` for `from`,
-`member.add` for the caller, `community.update` if the owner changed, and `community.remove` with
-reason `moved` to `from`, and writes a `member.move` audit entry. A client keeps the space list
-entry on `moved`, as on `closed`.
+caller from before only adds its denies: its allows are removed, also where `from` has none),
+server mute and deafen, and timeouts. Timeouts are **copied**: the caller gets them, also those
+of communities `from` has left, and `from` keeps its own, so that it still has them should it
+cancel the move and come back (§2.14). Asking again does not copy them into a community whose
+membership has moved already. For each community the host writes a `member.move` audit entry
+with the move itself, and sends `member.remove` for `from`, `member.add` for the caller,
+`community.update` if the owner changed, `channel.update` for channels whose overwrites changed,
+and `community.remove` with reason `moved` to `from`. A client keeps the space list entry on
+`moved`, as on `closed`; leaving a community the account is no member of drops it.
 
 These routes follow the core re-signing authorization; the core re-signing grant routes
 (core API documentation) are used for step 1 of §8.2.
