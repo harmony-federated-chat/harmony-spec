@@ -39,6 +39,7 @@ Error body for every `4xx`/`5xx`:
 | 401 | `UNAUTHORIZED` | Missing, invalid or wrong-class token. |
 | 403 | `MISSING_PERMISSION` | `details.permission` names the bit. |
 | 403 | `COMMUNITY_CREATION_RESTRICTED` | The host's creation policy (§3.1) does not allow this actor to create communities. |
+| 403 | `MOVE_NOT_PROVEN` | No move statement of the old account that the host takes (§8.4). |
 | 403 | `BANNED` | Actor is banned from the community. |
 | 403 | `ROLE_HIERARCHY` | Target role or member is not below the caller. |
 | 404 | `NOT_FOUND` | Unknown object, or not visible to the caller. |

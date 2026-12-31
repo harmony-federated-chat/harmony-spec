@@ -51,6 +51,7 @@ Actions and their `changes`:
 | `member.nick_update` | `member` | `{ "nick": { "old", "new" } }`, when someone else changes it |
 | `member.persona_update` | `member` | `{ "persona": bool }` (the member set or cleared a persona; the persona itself is in the member object) |
 | `member.kick` | `member` | |
+| `member.move` | `member` (the old account; the actor is the new one) | `{ "fid": { "old", "new" }, "owner": { "old", "new" }? }` (§8.4) |
 | `member.ban` | `member` | `{ "delete_messages_seconds" }` |
 | `member.unban` | `member` | |
 | `member.timeout` | `member` | `{ "until": ts? }`; `null` or absent clears the timeout (§2.14) |

@@ -91,8 +91,18 @@ request fails; without an approval root it is `MOVE_NOT_PROVEN`. A client that f
 tells the user to start the move again from the old account.
 
 What remains: a home server cannot make an approval, but it can serve a **new root** (a reset,
-§4.2.7) with a device of its own, and a host that has pinned no root of `from` takes it on first
-use. Members see such a reset as a safety number change; see the threat model (§4.13).
+§4.2.7) with a device of its own and sign a move with it. A host pins a root's date only once
+the actor has revocations (§4.2.7), and a newer root is accepted even where one is pinned, so
+hosts take such a move. This protects against anyone but a malicious home server of `from`; see
+the threat model (§4.13).
+
+**What moves.** Besides memberships, roles, ownership and read states, what restricts the member
+personally goes along: channel overwrites of kind `member` that name `from` (one that names the
+caller from before only adds its denies), server mute and deafen, and timeouts. A timeout stays
+where `from` stays a member. For each community the host sends `member.remove` for `from`,
+`member.add` for the caller, `community.update` if the owner changed, and `community.remove` with
+reason `moved` to `from`, and writes a `member.move` audit entry. A client keeps the space list
+entry on `moved`, as on `closed`.
 
 These routes follow the core re-signing authorization; the core re-signing grant routes
 (core API documentation) are used for step 1 of §8.2.
