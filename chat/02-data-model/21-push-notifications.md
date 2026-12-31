@@ -111,8 +111,9 @@ payload does not say which thread. A client that names messages in notifications
 read threads for them, shows only the kind of such a push.
 
 It MUST NOT contain message text, names, the sender, counts or anything else. The host sends
-the headers `TTL: 3600`, `Urgency: high` for `mention` and `dm` and `normal` for `message`, and
-`Topic` set to a hash of the channel id (so a newer push replaces a waiting one).
+the headers `TTL: 3600`, `Urgency: high` and `Topic` set to a hash of the channel id (so a newer
+push replaces a waiting one). The urgency is `high` for a plain `message` too: it is only pushed to
+a member who asked for it, and a phone that sleeps holds back anything less until it is picked up.
 
 A client MAY fetch the message itself when a push arrives, also while its app is closed, and name
 the writer and the text in the notification. It then:
