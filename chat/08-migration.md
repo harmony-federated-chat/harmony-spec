@@ -66,9 +66,33 @@ Returned re-signed batches use the same format with the new `id_cert` and signat
 
 | Method, path | Auth | Request → Response |
 |---|---|---|
-| `POST /migration/memberships` | S (new actor) | `{ "from": FID }` → `{ "communities": [ULID] }`. The host requires a confirmed redirect (core §12.2.1) from `from` to the caller, checked with `from`'s home server; otherwise `MISSING_PERMISSION`. |
+| `GET /migration/spaces` | S (new actor), at `from`'s home server | `?from=FID` → `{ "items": [ { "host", "id" } ], "statement": MoveStatement \| null }`: the communities of `from`'s space list and those on this server it is a member of, and the statement kept with the redirect. Only for the target of the confirmed redirect from `from`; every other caller gets the same `MISSING_PERMISSION`, whether or not `from` exists or redirects elsewhere. `from` of another server: `VALIDATION_FAILED`. |
+| `POST /migration/memberships` | S (new actor) | `{ "from": FID, "statement": MoveStatement }` → `{ "communities": [ULID], "refused": [ULID] }`. The host requires a confirmed redirect (core §12.2.1) from `from` to the caller, checked with `from`'s home server (otherwise `MISSING_PERMISSION`), and the move statement below (otherwise `MOVE_NOT_PROVEN`, 403). The request names nothing to take over: the host moves what its own records say `from` has (memberships, roles, ownership, read states, timeouts), only where the caller is not a member yet and not banned. Communities whose federation policy shuts the caller's server out keep `from`'s membership and are listed in `refused`. |
 | `GET /migration/resign` | S (new actor) | `?from=FID&limit` → message batches (§8.3) not yet re-signed, per core §12.3 |
 | `POST /migration/resign` | S (new actor) | message batches → 204, or 400 listing rejected ids |
+
+**Move statement.** A redirect is only the word of `from`'s home server. That `from` itself moves
+is said by one of its **approved devices** (§4.2.7), which signs this when it starts the move,
+following the DM request key statement (§4.3.8):
+
+```json
+{ "context": "harmony-chat.v0.account-move", "version": 1, "from": "alice@a.example",
+  "to": "alice@b.example", "session_id": "s7f3a9c1", "serial": "1764720000",
+  "issued_at": 1764720000000, "signature": "<b64u hybrid signature>" }
+```
+
+`signature` covers the JCS of the object without it; `issued_at` is in UNIX milliseconds. The
+source sends it as `statement` with `PUT /redirect` (core §12.2.1); its server keeps it with the
+redirect. A host MUST check that `from` and `to` are exactly the redirect's, that `issued_at` is
+at most 30 days past and at most 5 minutes ahead, the signature against the certificate `serial`,
+and that `session_id` is approved **with that certificate's key** in `from`'s approval statements,
+asked of `from`'s provider with the pinned revocations applied (§4.2.7). Without an answer the
+request fails; without an approval root it is `MOVE_NOT_PROVEN`. A client that finds no statement
+tells the user to start the move again from the old account.
+
+What remains: a home server cannot make an approval, but it can serve a **new root** (a reset,
+§4.2.7) with a device of its own, and a host that has pinned no root of `from` takes it on first
+use. Members see such a reset as a safety number change; see the threat model (§4.13).
 
 These routes follow the core re-signing authorization; the core re-signing grant routes
 (core API documentation) are used for step 1 of §8.2.
